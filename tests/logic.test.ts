@@ -1,0 +1,84 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { pickCategory } from "../lib/categorize";
+import { addMonths, isValidDate, todayIST } from "../lib/dates";
+import { parseRupees, paiseToInput } from "../lib/money";
+import { checkPassword, createSessionToken, SESSION_SECONDS, verifySessionToken } from "../lib/session";
+import { validateExpense } from "../lib/validation";
+
+describe("money", () => {
+  it("converts rupees to paise exactly", () => {
+    expect(parseRupees("1,250.5")).toBe(125050);
+    expect(parseRupees("0.29")).toBe(29);
+    expect(paiseToInput(125050)).toBe("1250.50");
+  });
+  it("rejects invalid amounts", () => {
+    for (const bad of ["", "0", "-5", "1.234", "abc", "1e3", "10000001"]) expect(parseRupees(bad)).toBeNull();
+  });
+});
+
+describe("dates", () => {
+  it("uses Indian time", () => {
+    expect(todayIST(new Date("2026-03-31T20:00:00Z"))).toBe("2026-04-01");
+  });
+  it("validates and shifts", () => {
+    expect(isValidDate("2026-02-29")).toBe(false);
+    expect(isValidDate("2028-02-29")).toBe(true);
+    expect(addMonths("2026-01", -1)).toBe("2025-12");
+  });
+});
+
+describe("validation", () => {
+  const form = (over: Record<string, string> = {}) => {
+    const data = new FormData();
+    const fields = { amount: "99", description: " Tea ", category: "Food", spentOn: "2026-05-01", ...over };
+    for (const [key, value] of Object.entries(fields)) data.set(key, value);
+    return data;
+  };
+  it("accepts a good expense", () => {
+    expect(validateExpense(form())).toEqual({
+      ok: true,
+      value: { amountPaise: 9900, description: "Tea", category: "Food", spentOn: "2026-05-01" },
+    });
+  });
+  it("rejects bad fields", () => {
+    const bad: Record<string, string>[] = [{ amount: "x" }, { description: " " }, { category: "Pets" }, { spentOn: "soon" }];
+    for (const fields of bad) expect(validateExpense(form(fields)).ok).toBe(false);
+  });
+});
+
+describe("session", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const setup = (password = "test-password") => {
+    vi.stubEnv("APP_PASSWORD", password);
+    vi.stubEnv("SESSION_SECRET", "x".repeat(32));
+  };
+  it("accepts only valid, unexpired tokens", () => {
+    setup();
+    const token = createSessionToken(0);
+    expect(verifySessionToken(token, 1000)).toBe(true);
+    expect(verifySessionToken(token, (SESSION_SECONDS + 1) * 1000)).toBe(false);
+    expect(verifySessionToken(`9${token}`, 1000)).toBe(false);
+    expect(verifySessionToken(undefined)).toBe(false);
+  });
+  it("logs out when the password changes", () => {
+    setup();
+    const token = createSessionToken(0);
+    setup("another-password");
+    expect(verifySessionToken(token, 1000)).toBe(false);
+  });
+  it("fails closed without settings", () => {
+    vi.stubEnv("APP_PASSWORD", "");
+    expect(checkPassword("")).toBe(false);
+  });
+});
+
+describe("categorizer", () => {
+  const examples = [
+    { category: "Food" as const, vector: [1, 0] },
+    { category: "Bills" as const, vector: [0, 1] },
+  ];
+  it("picks the closest category or Other", () => {
+    expect(pickCategory([0.9, 0.1], examples)).toBe("Food");
+    expect(pickCategory([0.1, 0.2], examples)).toBe("Other");
+  });
+});
