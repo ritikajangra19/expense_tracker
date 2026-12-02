@@ -2,13 +2,14 @@ import "server-only";
 import type { Category } from "./categories";
 import { addMonths } from "./dates";
 import { query } from "./db";
+import { escapeLike, type Filters } from "./filters";
 import type { ExpenseInput } from "./validation";
 
 export type Expense = ExpenseInput & { id: number };
 
 const COLUMNS = `id, amount_paise AS "amountPaise", description, category, spent_on::text AS "spentOn"`;
 
-export async function listExpenses(filter: { month?: string; category?: Category } = {}) {
+export async function listExpenses(filter: Filters & { limit?: number } = {}) {
   const where: string[] = [];
   const params: unknown[] = [];
   if (filter.month) {
@@ -19,10 +20,19 @@ export async function listExpenses(filter: { month?: string; category?: Category
     params.push(filter.category);
     where.push(`category = $${params.length}`);
   }
+  if (filter.q) {
+    params.push(`%${escapeLike(filter.q)}%`);
+    where.push(`description ILIKE $${params.length} ESCAPE '\\'`);
+  }
+  let limit = "";
+  if (filter.limit) {
+    params.push(filter.limit);
+    limit = `LIMIT $${params.length}`;
+  }
   return query<Expense>(
     `SELECT ${COLUMNS} FROM expenses
      ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
-     ORDER BY spent_on DESC, id DESC`,
+     ORDER BY spent_on DESC, id DESC ${limit}`,
     params,
   );
 }
@@ -73,4 +83,35 @@ export async function monthlyTotals(month: string, count = 6) {
   );
   const totals = new Map(rows.map((r) => [r.month, Number(r.total)]));
   return months.map((m) => ({ month: m, totalPaise: totals.get(m) ?? 0 }));
+}
+
+export async function biggestExpense(month: string): Promise<Expense | undefined> {
+  const rows = await query<Expense>(
+    `SELECT ${COLUMNS} FROM expenses WHERE spent_on >= $1::date AND spent_on < $2::date
+     ORDER BY amount_paise DESC, id DESC LIMIT 1`,
+    [`${month}-01`, `${addMonths(month, 1)}-01`],
+  );
+  return rows[0];
+}
+
+export async function listBudgets() {
+  const rows = await query<{ category: Category; amountPaise: number }>(
+    `SELECT category, amount_paise AS "amountPaise" FROM budgets`,
+  );
+  return new Map(rows.map((r) => [r.category, r.amountPaise]));
+}
+
+/** Sets a limit for each category given; a null amount removes that category's limit. */
+export async function saveBudgets(entries: { category: Category; amountPaise: number | null }[]) {
+  for (const { category, amountPaise } of entries) {
+    if (amountPaise === null) {
+      await query(`DELETE FROM budgets WHERE category = $1`, [category]);
+    } else {
+      await query(
+        `INSERT INTO budgets (category, amount_paise) VALUES ($1, $2)
+         ON CONFLICT (category) DO UPDATE SET amount_paise = EXCLUDED.amount_paise`,
+        [category, amountPaise],
+      );
+    }
+  }
 }

@@ -1,69 +1,239 @@
 @import "tailwindcss";
 
-:root {
-  color-scheme: light dark;
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --card: #ffffff;
-  --border: #e2e8f0;
-  --muted: #64748b;
-  --accent: #4f46e5;
+/* ---------- Themes: light is cream, dark is deep olive ---------- */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --background: #fff0ca;
+  --foreground: #0e1201;
+  --card: #fff8e0;
+  --soft: rgba(14, 18, 1, 0.06);
+  --border: rgba(14, 18, 1, 0.14);
+  --muted: #5e6140;
+  --accent: #c6f135;
+  --accent-ink: #0e1201;
+  --link: #4a6600;
+  --danger: #b3261e;
+  --warn: #a35f00;
+  --cat-food: #6f9300;
+  --cat-transport: #2f8f7e;
+  --cat-shopping: #c4553b;
+  --cat-bills: #0e1201;
+  --cat-health: #7b5fc0;
+  --cat-entertainment: #c98a1b;
+  --cat-education: #3f6fb5;
+  --cat-other: #8a8a6a;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --background: #0e1201;
+  --foreground: #fff0ca;
+  --card: #171d05;
+  --soft: rgba(255, 240, 202, 0.07);
+  --border: rgba(255, 240, 202, 0.14);
+  --muted: #a9a98c;
+  --accent: #c6f135;
+  --accent-ink: #0e1201;
+  --link: #c6f135;
+  --danger: #ff8a80;
+  --warn: #f2b84b;
+  --cat-food: #c6f135;
+  --cat-transport: #6fb7a8;
+  --cat-shopping: #e27d5f;
+  --cat-bills: #fff0ca;
+  --cat-health: #a68cd9;
+  --cat-entertainment: #e8b84a;
+  --cat-education: #7fa6e0;
+  --cat-other: #7c8060;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-soft: var(--soft);
   --color-border: var(--border);
   --color-muted: var(--muted);
   --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-link: var(--link);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --font-sans: var(--font-body), system-ui, sans-serif;
+  --font-display: var(--font-display), system-ui, sans-serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0b1120;
-    --foreground: #e2e8f0;
-    --card: #131c31;
-    --border: #27324a;
-    --muted: #94a3b8;
-    --accent: #818cf8;
-  }
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: system-ui, sans-serif;
+  font-family: var(--font-body), system-ui, sans-serif;
+  overflow-x: hidden;
 }
 
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+/* ---------- Theme switch: new theme grows out of the toggle (see ThemeToggle) ---------- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-old(root) {
+  z-index: 1;
+}
+::view-transition-new(root) {
+  z-index: 2;
+}
+
+/* ---------- Reusable pieces ---------- */
 @utility card {
-  border-radius: 0.75rem;
+  border-radius: 1.25rem;
   border: 1px solid var(--border);
   background: var(--card);
-  padding: 1rem;
+  padding: 1.25rem;
 }
 
 @utility field {
-  margin-top: 0.25rem;
+  margin-top: 0.35rem;
   width: 100%;
-  border-radius: 0.5rem;
+  border-radius: 0.75rem;
   border: 1px solid var(--border);
-  background: var(--card);
-  padding: 0.5rem 0.75rem;
+  background: var(--background);
+  padding: 0.6rem 0.85rem;
+  color: var(--foreground);
+  outline-offset: 2px;
+  &:focus-visible {
+    outline: 2px solid var(--link);
+  }
 }
 
 @utility button-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
   cursor: pointer;
-  border-radius: 0.5rem;
+  border-radius: 999px;
   background: var(--accent);
-  padding: 0.5rem 1rem;
-  font-weight: 500;
-  color: white;
+  padding: 0.6rem 1.25rem;
+  font-weight: 600;
+  color: var(--accent-ink);
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px -8px var(--accent);
+  }
   &:disabled {
     cursor: default;
     opacity: 0.5;
   }
-  @media (prefers-color-scheme: dark) {
-    color: #020617;
+}
+
+@utility button-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  cursor: pointer;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: color-mix(in srgb, var(--card) 85%, transparent);
+  backdrop-filter: blur(8px);
+  padding: 0.5rem 1rem;
+  font-weight: 500;
+  transition: border-color 0.2s ease;
+  &:hover {
+    border-color: var(--foreground);
+  }
+}
+
+@utility eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* ---------- Motion ---------- */
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-18px) rotate(4deg);
+  }
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+.float {
+  animation: float 9s ease-in-out infinite;
+}
+
+.bar-grow {
+  transform-origin: left;
+  animation: grow 1s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+.rise {
+  animation: rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation-delay: var(--d, 0ms);
+}
+
+/* Scroll reveal only hides things once the script has run, so no-JS pages stay readable. */
+.js .reveal {
+  opacity: 0;
+  transform: translateY(28px);
+  transition:
+    opacity 0.7s ease,
+    transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+  transition-delay: var(--d, 0ms);
+}
+.js .reveal.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- Theme toggle labels ---------- */
+[data-theme="dark"] .when-light,
+:root:not([data-theme="dark"]) .when-dark {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .float,
+  .bar-grow,
+  .rise {
+    animation: none;
+  }
+  .js .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }

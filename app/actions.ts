@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireAuth } from "@/lib/auth";
-import { createExpense, deleteExpense, updateExpense } from "@/lib/expenses";
+import { CATEGORIES, type Category } from "@/lib/categories";
+import { createExpense, deleteExpense, saveBudgets, updateExpense } from "@/lib/expenses";
+import { parseRupees } from "@/lib/money";
 import { checkPassword, createSessionToken, isConfigured, SESSION_COOKIE, SESSION_SECONDS } from "@/lib/session";
 import { parseId, validateExpense } from "@/lib/validation";
 
@@ -48,6 +50,24 @@ export async function saveExpense(form: FormData): Promise<ActionResult> {
       return { error: "This expense no longer exists." };
     }
   }
+  revalidatePath("/", "layout");
+  return {};
+}
+
+export async function saveBudgetLimits(form: FormData): Promise<ActionResult> {
+  await requireAuth();
+  const entries: { category: Category; amountPaise: number | null }[] = [];
+  for (const category of CATEGORIES) {
+    const text = String(form.get(`budget-${category}`) ?? "").trim();
+    if (text === "") {
+      entries.push({ category, amountPaise: null });
+      continue;
+    }
+    const amountPaise = parseRupees(text);
+    if (amountPaise === null) return { error: `${category}: enter an amount above 0, or leave it empty for no limit.` };
+    entries.push({ category, amountPaise });
+  }
+  await saveBudgets(entries);
   revalidatePath("/", "layout");
   return {};
 }

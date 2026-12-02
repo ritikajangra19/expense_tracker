@@ -12,7 +12,7 @@ export function LoginForm() {
         <input className="field" type="password" name="password" required autoComplete="current-password" />
       </label>
       {state.error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-sm text-danger">
           {state.error}
         </p>
       )}

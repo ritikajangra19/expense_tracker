@@ -9,3 +9,10 @@ CREATE TABLE IF NOT EXISTS expenses (
 );
 
 CREATE INDEX IF NOT EXISTS expenses_spent_on_idx ON expenses (spent_on);
+
+-- Monthly spending limit per category. A category without a row has no limit.
+CREATE TABLE IF NOT EXISTS budgets (
+  category     text PRIMARY KEY CHECK (category IN
+    ('Food','Transport','Shopping','Bills','Health','Entertainment','Education','Other')),
+  amount_paise integer NOT NULL CHECK (amount_paise > 0)
+);

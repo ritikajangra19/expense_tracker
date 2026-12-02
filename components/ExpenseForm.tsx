@@ -51,7 +51,7 @@ export function ExpenseForm({ expense, today }: { expense?: Expense; today: stri
 
   return (
     <form onSubmit={submit} className="card grid gap-3 sm:grid-cols-2">
-      <h2 className="font-semibold sm:col-span-2">{expense ? "Edit expense" : "Add expense"}</h2>
+      <h2 className="font-display text-xl font-bold sm:col-span-2">{expense ? "Edit expense" : "Add expense"}</h2>
       {expense && <input type="hidden" name="id" value={expense.id} />}
       <label className="text-sm sm:col-span-2">
         Description
@@ -79,14 +79,14 @@ export function ExpenseForm({ expense, today }: { expense?: Expense; today: stri
       </label>
       <p className="text-xs text-muted sm:col-span-2" aria-live="polite">{hint}</p>
       {error && (
-        <p role="alert" className="text-sm text-red-600 sm:col-span-2">{error}</p>
+        <p role="alert" className="text-sm text-danger sm:col-span-2">{error}</p>
       )}
       <div className="flex items-center gap-3 sm:col-span-2">
         <button className="button-primary" disabled={pending || waiting}>
           {pending ? "Saving..." : expense ? "Save changes" : "Add expense"}
         </button>
         {expense && (
-          <button type="button" className="cursor-pointer text-sm text-muted" onClick={() => router.push("/expenses")}>
+          <button type="button" className="button-ghost" onClick={() => router.push("/expenses")}>
             Cancel
           </button>
         )}

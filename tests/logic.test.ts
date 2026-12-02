@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { pickCategory } from "../lib/categorize";
+import { csvCell, expensesToCsv } from "../lib/csv";
 import { addMonths, isValidDate, todayIST } from "../lib/dates";
+import { escapeLike, parseFilters } from "../lib/filters";
 import { parseRupees, paiseToInput } from "../lib/money";
 import { checkPassword, createSessionToken, SESSION_SECONDS, verifySessionToken } from "../lib/session";
 import { validateExpense } from "../lib/validation";
@@ -69,6 +71,36 @@ describe("session", () => {
   it("fails closed without settings", () => {
     vi.stubEnv("APP_PASSWORD", "");
     expect(checkPassword("")).toBe(false);
+  });
+});
+
+describe("csv export", () => {
+  it("quotes cells and blocks spreadsheet formulas", () => {
+    expect(csvCell('say "hi", ok')).toBe('"say ""hi"", ok"');
+    expect(csvCell("=SUM(A1)")).toBe("'=SUM(A1)");
+    expect(csvCell("lunch")).toBe("lunch");
+  });
+  it("writes one line per expense", () => {
+    const csv = expensesToCsv([{ spentOn: "2026-05-01", description: "Tea", category: "Food", amountPaise: 9900 }]);
+    expect(csv).toBe("﻿Date,Description,Category,Amount (INR)\r\n2026-05-01,Tea,Food,99.00\r\n");
+  });
+});
+
+describe("filters", () => {
+  it("keeps good values and drops bad ones", () => {
+    expect(parseFilters({ month: "2026-05", category: "Food", q: "  uber " })).toEqual({
+      month: "2026-05",
+      category: "Food",
+      q: "uber",
+    });
+    expect(parseFilters({ month: "2026-13", category: "Pets", q: "  " })).toEqual({
+      month: undefined,
+      category: undefined,
+      q: undefined,
+    });
+  });
+  it("matches % and _ literally in search", () => {
+    expect(escapeLike("50%_off\\")).toBe("50\\%\\_off\\\\");
   });
 });
 

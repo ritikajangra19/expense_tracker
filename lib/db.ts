@@ -7,7 +7,9 @@ type Query = <T>(text: string, params?: unknown[]) => Promise<T[]>;
 const store = globalThis as unknown as { dbQuery?: Promise<Query> };
 
 async function connect(): Promise<Query> {
-  const url = process.env.DATABASE_URL;
+  // LOCAL_DB=1 (development only) forces the local database, so tests never touch Neon.
+  const forceLocal = process.env.NODE_ENV !== "production" && process.env.LOCAL_DB === "1";
+  const url = forceLocal ? undefined : process.env.DATABASE_URL;
   if (url) {
     const sql = neon(url);
     return async <T>(text: string, params: unknown[] = []) => (await sql.query(text, params)) as T[];

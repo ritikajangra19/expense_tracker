@@ -6,7 +6,7 @@ import { removeExpense } from "@/app/actions";
 function Button({ label }: { label: string }) {
   const { pending } = useFormStatus();
   return (
-    <button className="cursor-pointer text-sm text-red-600 disabled:opacity-50" disabled={pending}
+    <button className="cursor-pointer text-sm font-semibold text-danger underline disabled:opacity-50" disabled={pending}
       aria-label={`Delete ${label}`}>
       Delete
     </button>

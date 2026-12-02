@@ -4,6 +4,15 @@ A personal expense tracker in rupees. A small Hugging Face model runs in your br
 
 Built with Next.js, Postgres (Neon), Transformers.js and Recharts.
 
+## Features
+
+- Add, edit, delete and search expenses, with a CSV download of any filtered list.
+- Automatic category suggestions from a small Hugging Face model that runs in your browser.
+- Dashboard with a count-up total, comparison with last month, category donut, 6-month chart and latest expenses.
+- Monthly budgets per category with progress bars.
+- Light (cream) and dark (deep olive) themes; the new theme spreads out from the toggle button.
+- Parallax shapes and scroll animations, which switch off if your device asks for reduced motion.
+
 ## Run on your computer
 
 ```powershell
@@ -31,6 +40,10 @@ npm run db:setup
 ```
 
 4. Restart `npm run dev`. Data in the local `.pglite` database is not copied to Neon.
+
+Run `npm run db:setup` again after updating the code, because new versions can add tables (budgets were added this way).
+
+To try changes without touching Neon, start the app with `LOCAL_DB=1` (for example `set LOCAL_DB=1&& npm run dev` in a Windows terminal). It uses the local `.pglite` database instead.
 
 ## MCP with Docker MCP Toolkit
 
