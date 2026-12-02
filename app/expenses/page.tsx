@@ -24,16 +24,16 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
   const keep = { ...(filters.month && { month: filters.month }), ...(filters.category && { category: filters.category }), ...(filters.q && { q: filters.q }) };
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6">
+    <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-8">
       <Header />
       <h1 className="rise font-display text-4xl font-extrabold tracking-tight">Expenses</h1>
 
-      <div className="rise mt-6" style={{ "--d": "100ms" } as React.CSSProperties}>
+      <div className="rise" style={{ "--d": "100ms" } as React.CSSProperties}>
         <ExpenseForm key={editing?.id ?? "new"} expense={editing} today={todayIST()} />
       </div>
 
-      <Reveal className="mt-8">
-        <form className="card flex flex-wrap items-end gap-3" action="/expenses">
+      <Reveal>
+        <form className="card flex flex-wrap items-end gap-4" action="/expenses">
           <label className="min-w-40 flex-1 text-sm">
             Search
             <input className="field" type="search" name="q" defaultValue={filters.q} key={filters.q} placeholder="e.g. uber" maxLength={100} />
@@ -60,44 +60,46 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/expense
         </form>
       </Reveal>
 
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm text-muted">
-          {expenses.length} {expenses.length === 1 ? "expense" : "expenses"}, total{" "}
-          <span className="font-semibold text-foreground">{formatINR(total)}</span>
-        </p>
-        {expenses.length > 0 && (
-          <a href={`/expenses/export?${new URLSearchParams(keep)}`} className="button-ghost text-sm" download>
-            Download CSV
-          </a>
-        )}
-      </div>
+      <section className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted">
+            {expenses.length} {expenses.length === 1 ? "expense" : "expenses"}, total{" "}
+            <span className="font-semibold text-foreground">{formatINR(total)}</span>
+          </p>
+          {expenses.length > 0 && (
+            <a href={`/expenses/export?${new URLSearchParams(keep)}`} className="button-ghost text-sm" download>
+              Download CSV
+            </a>
+          )}
+        </div>
 
-      {expenses.length === 0 ? (
-        <p className="card mt-3 text-muted">{filtered ? "Nothing matches these filters." : "No expenses yet. Add your first one above."}</p>
-      ) : (
-        <ul className="card mt-3 divide-y divide-border">
-          {expenses.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3 first:pt-0 last:pb-0">
-              <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: categoryColor(e.category) }} />
-              <div className="min-w-0 flex-1 basis-40">
-                <p className="break-words font-medium">{e.description}</p>
-                <p className="text-xs text-muted">
-                  {e.category} · {e.spentOn}
-                </p>
-              </div>
-              <p className="font-semibold tabular-nums">{formatINR(e.amountPaise)}</p>
-              <Link
-                className="text-sm font-semibold text-link underline"
-                aria-label={`Edit ${e.description}`}
-                href={{ pathname: "/expenses", query: { ...keep, edit: e.id } }}
-              >
-                Edit
-              </Link>
-              <DeleteButton id={e.id} label={e.description} />
-            </li>
-          ))}
-        </ul>
-      )}
+        {expenses.length === 0 ? (
+          <p className="card text-muted">{filtered ? "Nothing matches these filters." : "No expenses yet. Add your first one above."}</p>
+        ) : (
+          <ul className="card divide-y divide-border !py-2">
+            {expenses.map((e) => (
+              <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-4">
+                <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: categoryColor(e.category) }} />
+                <div className="min-w-0 flex-1 basis-40">
+                  <p className="break-words font-medium">{e.description}</p>
+                  <p className="text-xs text-muted">
+                    {e.category} · {e.spentOn}
+                  </p>
+                </div>
+                <p className="font-semibold tabular-nums">{formatINR(e.amountPaise)}</p>
+                <Link
+                  className="text-sm font-semibold text-link underline"
+                  aria-label={`Edit ${e.description}`}
+                  href={{ pathname: "/expenses", query: { ...keep, edit: e.id } }}
+                >
+                  Edit
+                </Link>
+                <DeleteButton id={e.id} label={e.description} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </main>
   );
 }

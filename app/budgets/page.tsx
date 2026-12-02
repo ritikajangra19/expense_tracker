@@ -8,13 +8,15 @@ export default async function BudgetsPage() {
   const budgets = await listBudgets();
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-6">
+    <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-8">
       <Header />
-      <h1 className="rise font-display text-4xl font-extrabold tracking-tight">Budgets</h1>
-      <p className="rise mb-6 mt-2 text-muted" style={{ "--d": "80ms" } as React.CSSProperties}>
-        A monthly limit in rupees for each category. Leave a box empty for no limit. Progress shows on your dashboard.
-      </p>
-      <div className="rise" style={{ "--d": "160ms" } as React.CSSProperties}>
+      <div className="rise flex flex-col gap-2">
+        <h1 className="font-display text-4xl font-extrabold tracking-tight">Budgets</h1>
+        <p className="text-muted">
+          A monthly limit in rupees for each category. Leave a box empty for no limit. Progress shows on your dashboard.
+        </p>
+      </div>
+      <div className="rise" style={{ "--d": "120ms" } as React.CSSProperties}>
         <BudgetForm limits={Object.fromEntries(budgets)} />
       </div>
     </main>

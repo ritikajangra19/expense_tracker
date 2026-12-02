@@ -5,7 +5,7 @@ import { ThemeToggle } from "./ThemeToggle";
 
 export function Header() {
   return (
-    <header className="relative z-10 mb-8 flex flex-wrap items-center justify-between gap-3">
+    <header className="flex flex-wrap items-center justify-between gap-3">
       <Link href="/" className="font-display text-2xl font-bold tracking-tight">
         paisa<span className="text-link">.</span>
       </Link>

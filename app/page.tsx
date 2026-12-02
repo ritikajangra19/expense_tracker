@@ -2,7 +2,6 @@ import Link from "next/link";
 import { CountUp } from "@/components/CountUp";
 import { DonutChart, TrendChart } from "@/components/Charts";
 import { Header } from "@/components/Header";
-import { ParallaxShapes } from "@/components/ParallaxShapes";
 import { Reveal } from "@/components/Reveal";
 import { requireAuth } from "@/lib/auth";
 import { categoryColor } from "@/lib/categories";
@@ -46,12 +45,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   ];
 
   return (
-    <div className="relative">
-      <ParallaxShapes />
-      <main className="mx-auto max-w-5xl px-4 py-6">
+    <>
+      <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8">
         <Header />
 
-        <section className="pb-10 pt-6">
+        <section className="flex flex-col gap-6 py-4">
           <div className="rise flex flex-wrap items-center gap-2" style={{ "--d": "0ms" } as React.CSSProperties}>
             <Link href={{ pathname: "/", query: { month: addMonths(month, -1) } }} className="button-ghost" aria-label="Previous month">
               ←
@@ -65,25 +63,27 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
             </Link>
           </div>
 
-          <p className="eyebrow rise mt-8" style={{ "--d": "80ms" } as React.CSSProperties}>
-            Spent in {monthLabel(month)}
-          </p>
-          <h1
-            className="rise font-display text-[clamp(3rem,13vw,8.5rem)] font-extrabold leading-none tracking-tight"
-            style={{ "--d": "160ms" } as React.CSSProperties}
-          >
-            <CountUp key={total} paise={total} />
-          </h1>
-          <p className="rise mt-4 max-w-md text-lg text-muted" style={{ "--d": "260ms" } as React.CSSProperties}>
-            {change === null
-              ? "No spending last month to compare with."
-              : change === 0
-                ? "The same as last month."
-                : `${Math.abs(change)}% ${change > 0 ? "more" : "less"} than last month.`}
-          </p>
+          <div className="flex flex-col gap-2">
+            <p className="eyebrow rise" style={{ "--d": "80ms" } as React.CSSProperties}>
+              Spent in {monthLabel(month)}
+            </p>
+            <h1
+              className="rise font-display text-[clamp(2.75rem,11vw,6.5rem)] font-extrabold leading-none tracking-tight"
+              style={{ "--d": "160ms" } as React.CSSProperties}
+            >
+              <CountUp key={total} paise={total} />
+            </h1>
+            <p className="rise max-w-md text-lg text-muted" style={{ "--d": "260ms" } as React.CSSProperties}>
+              {change === null
+                ? "No spending last month to compare with."
+                : change === 0
+                  ? "The same as last month."
+                  : `${Math.abs(change)}% ${change > 0 ? "more" : "less"} than last month.`}
+            </p>
+          </div>
         </section>
 
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {stats.map((s, i) => (
             <Reveal key={s.label} delay={i * 80}>
               <div className="card h-full">
@@ -95,7 +95,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
           ))}
         </section>
 
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-4 lg:grid-cols-2">
           <Reveal>
             <section className="card h-full">
               <h2 className="font-display text-xl font-bold">Where it went</h2>
@@ -165,7 +165,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
           </Reveal>
         </div>
 
-        <Reveal className="mt-4">
+        <Reveal>
           <section className="card">
             <h2 className="font-display text-xl font-bold">Last 6 months</h2>
             <div className="mt-3">
@@ -174,7 +174,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
           </section>
         </Reveal>
 
-        <Reveal className="mt-4">
+        <Reveal>
           <section className="card">
             <div className="flex items-baseline justify-between">
               <h2 className="font-display text-xl font-bold">Latest</h2>
@@ -201,6 +201,6 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
           </section>
         </Reveal>
       </main>
-    </div>
+    </>
   );
 }

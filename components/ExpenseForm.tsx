@@ -50,7 +50,7 @@ export function ExpenseForm({ expense, today }: { expense?: Expense; today: stri
   }
 
   return (
-    <form onSubmit={submit} className="card grid gap-3 sm:grid-cols-2">
+    <form onSubmit={submit} className="card grid gap-4 sm:grid-cols-2">
       <h2 className="font-display text-xl font-bold sm:col-span-2">{expense ? "Edit expense" : "Add expense"}</h2>
       {expense && <input type="hidden" name="id" value={expense.id} />}
       <label className="text-sm sm:col-span-2">

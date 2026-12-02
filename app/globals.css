@@ -1,51 +1,51 @@
 @import "tailwindcss";
 
-/* ---------- Themes: light is cream, dark is deep olive ---------- */
+/* ---------- Themes: light is ivory with terracotta, dark is warm brown with caramel ---------- */
 :root,
 [data-theme="light"] {
   color-scheme: light;
-  --background: #fff0ca;
-  --foreground: #0e1201;
-  --card: #fff8e0;
-  --soft: rgba(14, 18, 1, 0.06);
-  --border: rgba(14, 18, 1, 0.14);
-  --muted: #5e6140;
-  --accent: #c6f135;
-  --accent-ink: #0e1201;
-  --link: #4a6600;
+  --background: #f6f1e9;
+  --foreground: #2b1d14;
+  --card: #fffdf9;
+  --soft: rgba(43, 29, 20, 0.06);
+  --border: rgba(43, 29, 20, 0.14);
+  --muted: #6b5848;
+  --accent: #b5532e;
+  --accent-ink: #ffffff;
+  --link: #9a4420;
   --danger: #b3261e;
-  --warn: #a35f00;
-  --cat-food: #6f9300;
-  --cat-transport: #2f8f7e;
-  --cat-shopping: #c4553b;
-  --cat-bills: #0e1201;
+  --warn: #9a5b00;
+  --cat-food: #c2693d;
+  --cat-transport: #2f7f8f;
+  --cat-shopping: #b03a5b;
+  --cat-bills: #4a3426;
   --cat-health: #7b5fc0;
-  --cat-entertainment: #c98a1b;
+  --cat-entertainment: #c9962b;
   --cat-education: #3f6fb5;
-  --cat-other: #8a8a6a;
+  --cat-other: #8f8576;
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #0e1201;
-  --foreground: #fff0ca;
-  --card: #171d05;
-  --soft: rgba(255, 240, 202, 0.07);
-  --border: rgba(255, 240, 202, 0.14);
-  --muted: #a9a98c;
-  --accent: #c6f135;
-  --accent-ink: #0e1201;
-  --link: #c6f135;
-  --danger: #ff8a80;
-  --warn: #f2b84b;
-  --cat-food: #c6f135;
-  --cat-transport: #6fb7a8;
-  --cat-shopping: #e27d5f;
-  --cat-bills: #fff0ca;
-  --cat-health: #a68cd9;
-  --cat-entertainment: #e8b84a;
-  --cat-education: #7fa6e0;
-  --cat-other: #7c8060;
+  --background: #3a2a1f;
+  --foreground: #f5e9d8;
+  --card: #463427;
+  --soft: rgba(245, 233, 216, 0.08);
+  --border: rgba(245, 233, 216, 0.18);
+  --muted: #c4ad94;
+  --accent: #e0a06a;
+  --accent-ink: #2b1d14;
+  --link: #efb987;
+  --danger: #ff9b85;
+  --warn: #f0c26b;
+  --cat-food: #e0a06a;
+  --cat-transport: #6fbfc9;
+  --cat-shopping: #e8798f;
+  --cat-bills: #f5e9d8;
+  --cat-health: #b79ce8;
+  --cat-entertainment: #e8c45a;
+  --cat-education: #86aee8;
+  --cat-other: #9c8d7b;
 }
 
 @theme inline {
@@ -165,16 +165,6 @@ body {
 }
 
 /* ---------- Motion ---------- */
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
-  }
-  50% {
-    transform: translateY(-18px) rotate(4deg);
-  }
-}
-
 @keyframes grow {
   from {
     transform: scaleX(0);
@@ -186,10 +176,6 @@ body {
     opacity: 0;
     transform: translateY(18px);
   }
-}
-
-.float {
-  animation: float 9s ease-in-out infinite;
 }
 
 .bar-grow {
@@ -226,7 +212,6 @@ body {
   html {
     scroll-behavior: auto;
   }
-  .float,
   .bar-grow,
   .rise {
     animation: none;

@@ -10,8 +10,8 @@ Built with Next.js, Postgres (Neon), Transformers.js and Recharts.
 - Automatic category suggestions from a small Hugging Face model that runs in your browser.
 - Dashboard with a count-up total, comparison with last month, category donut, 6-month chart and latest expenses.
 - Monthly budgets per category with progress bars.
-- Light (cream) and dark (deep olive) themes; the new theme spreads out from the toggle button.
-- Parallax shapes and scroll animations, which switch off if your device asks for reduced motion.
+- Light (ivory with terracotta) and dark (warm brown with caramel) themes; the new theme spreads out from the toggle button.
+- Plain backgrounds, with gentle fade-in and count-up animations that switch off if your device asks for reduced motion.
 
 ## Run on your computer
 
