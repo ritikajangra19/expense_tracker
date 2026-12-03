@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+// Main pages, in the order they appear in the header.
 const LINKS = [
   { href: "/", label: "Dashboard" },
   { href: "/expenses", label: "Expenses" },
   { href: "/budgets", label: "Budgets" },
+  { href: "/settings", label: "Settings" },
 ];
 
 export function NavLinks() {

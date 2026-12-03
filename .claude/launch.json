@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "expense-tracker",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "expense-tracker-local-db",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "set LOCAL_DB=1&& npm run dev"],
+      "port": 3000
+    }
+  ]
+}

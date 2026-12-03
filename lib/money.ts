@@ -9,9 +9,21 @@ export function parseRupees(input: string): number | null {
 }
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const upTo = (digits: number) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: digits });
 
-export function formatINR(paise: number): string {
-  return inr.format(paise / 100);
+/** How amounts are shown, chosen in Settings: "full" is ₹1,25,000.00, "short" is ₹1.25L. */
+export type AmountStyle = "full" | "short";
+export const AMOUNT_STYLES: AmountStyle[] = ["full", "short"];
+
+export function formatINR(paise: number, style: AmountStyle = "full"): string {
+  if (style === "full") return inr.format(paise / 100);
+  const rupees = paise / 100;
+  const size = Math.abs(rupees);
+  const sign = rupees < 0 ? "-" : "";
+  if (size >= 1_00_00_000) return `${sign}₹${upTo(2).format(size / 1_00_00_000)}Cr`;
+  if (size >= 1_00_000) return `${sign}₹${upTo(2).format(size / 1_00_000)}L`;
+  if (size >= 1_000) return `${sign}₹${upTo(1).format(size / 1_000)}K`;
+  return `${sign}₹${upTo(2).format(size)}`;
 }
 
 /** Plain value for editing, e.g. 125050 -> "1250.50". */

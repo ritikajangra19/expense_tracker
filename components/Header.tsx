@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { logout } from "@/app/actions";
+import { LogoutButton } from "./LogoutButton";
 import { NavLinks } from "./NavLinks";
 import { ThemeToggle } from "./ThemeToggle";
 
@@ -14,9 +14,7 @@ export function Header() {
       </div>
       <div className="flex items-center gap-2">
         <ThemeToggle />
-        <form action={logout}>
-          <button className="button-ghost">Log out</button>
-        </form>
+        <LogoutButton />
       </div>
     </header>
   );

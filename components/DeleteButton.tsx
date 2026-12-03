@@ -1,26 +1,38 @@
 "use client";
 
-import { useFormStatus } from "react-dom";
+import { useTransition } from "react";
 import { removeExpense } from "@/app/actions";
-
-function Button({ label }: { label: string }) {
-  const { pending } = useFormStatus();
-  return (
-    <button className="cursor-pointer text-sm font-semibold text-danger underline disabled:opacity-50" disabled={pending}
-      aria-label={`Delete ${label}`}>
-      Delete
-    </button>
-  );
-}
+import { useFeedback } from "./Feedback";
 
 export function DeleteButton({ id, label }: { id: number; label: string }) {
+  const { confirm, toast } = useFeedback();
+  const [pending, start] = useTransition();
+
+  async function ask() {
+    const ok = await confirm({
+      title: "Delete this expense?",
+      message: `"${label}" will be removed for good. This can't be undone.`,
+      confirmLabel: "Delete",
+      danger: true,
+    });
+    if (!ok) return;
+    start(async () => {
+      const form = new FormData();
+      form.set("id", String(id));
+      try {
+        await removeExpense(form);
+        toast(`Deleted "${label}".`);
+      } catch (error) {
+        console.error("Deleting failed", error);
+        toast("Couldn't delete this. Please try again.", { bad: true });
+      }
+    });
+  }
+
   return (
-    <form action={removeExpense}
-      onSubmit={(e) => {
-        if (!confirm(`Delete "${label}"?`)) e.preventDefault();
-      }}>
-      <input type="hidden" name="id" value={id} />
-      <Button label={label} />
-    </form>
+    <button type="button" className="button-ghost button-sm text-danger" onClick={ask} disabled={pending}
+      aria-label={`Delete ${label}`}>
+      {pending ? "Deleting..." : "Delete"}
+    </button>
   );
 }

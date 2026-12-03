@@ -1,9 +1,12 @@
+import { ToastOnLoad } from "@/components/Feedback";
 import { LoginForm } from "@/components/LoginForm";
 import { ThemeToggle } from "@/components/ThemeToggle";
 
-export default function LoginPage() {
+export default async function LoginPage({ searchParams }: PageProps<"/login">) {
+  const { out } = await searchParams;
   return (
     <div className="relative min-h-screen">
+      {out === "1" && <ToastOnLoad text="You're logged out." />}
       <div className="absolute right-4 top-4">
         <ThemeToggle />
       </div>

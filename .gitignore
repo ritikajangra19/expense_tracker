@@ -44,5 +44,5 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local tool settings
-/.claude/
+# personal Claude Code settings (project skills, agents and hooks are shared)
+/.claude/settings.local.json

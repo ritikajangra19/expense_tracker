@@ -10,6 +10,7 @@ function toggleTheme(event: React.MouseEvent<HTMLButtonElement>) {
     } catch {
       // Private mode: the choice just won't be remembered.
     }
+    dispatchEvent(new Event("themechange"));
   };
 
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;

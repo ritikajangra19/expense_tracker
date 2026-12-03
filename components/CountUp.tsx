@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { formatINR } from "@/lib/money";
+import { formatINR, type AmountStyle } from "@/lib/money";
 
 /** Counts up to an amount in rupees. Give it a `key` of the amount so it restarts on change. */
-export function CountUp({ paise }: { paise: number }) {
+export function CountUp({ paise, amountStyle = "full" }: { paise: number; amountStyle?: AmountStyle }) {
   const ref = useRef<HTMLSpanElement>(null);
 
   useEffect(() => {
@@ -15,12 +15,12 @@ export function CountUp({ paise }: { paise: number }) {
     const tick = (now: number) => {
       const progress = Math.min((now - start) / 1100, 1);
       const eased = 1 - (1 - progress) ** 4;
-      el.textContent = formatINR(Math.round(paise * eased));
+      el.textContent = formatINR(Math.round(paise * eased), amountStyle);
       if (progress < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [paise]);
+  }, [paise, amountStyle]);
 
-  return <span ref={ref}>{formatINR(paise)}</span>;
+  return <span ref={ref}>{formatINR(paise, amountStyle)}</span>;
 }

@@ -3,9 +3,9 @@ import { pickCategory } from "../lib/categorize";
 import { csvCell, expensesToCsv } from "../lib/csv";
 import { addMonths, isValidDate, todayIST } from "../lib/dates";
 import { escapeLike, parseFilters } from "../lib/filters";
-import { parseRupees, paiseToInput } from "../lib/money";
+import { formatINR, parseRupees, paiseToInput } from "../lib/money";
 import { checkPassword, createSessionToken, SESSION_SECONDS, verifySessionToken } from "../lib/session";
-import { validateExpense } from "../lib/validation";
+import { amountProblem, budgetProblem, notionLinkProblem, validateExpense } from "../lib/validation";
 
 describe("money", () => {
   it("converts rupees to paise exactly", () => {
@@ -45,6 +45,28 @@ describe("validation", () => {
   it("rejects bad fields", () => {
     const bad: Record<string, string>[] = [{ amount: "x" }, { description: " " }, { category: "Pets" }, { spentOn: "soon" }];
     for (const fields of bad) expect(validateExpense(form(fields)).ok).toBe(false);
+  });
+  it("names every wrong field at once, in plain words", () => {
+    const result = validateExpense(form({ amount: "", description: "", spentOn: "" }));
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(Object.keys(result.fieldErrors).sort()).toEqual(["amount", "description", "spentOn"]);
+    expect(result.error).toBe("Please fix the highlighted fields.");
+  });
+  it("explains what's wrong with an amount", () => {
+    expect(amountProblem("")).toBe("Please enter an amount.");
+    expect(amountProblem("abc")).toMatch(/numbers only/);
+    expect(amountProblem("1.234")).toMatch(/2 digits/);
+    expect(amountProblem("0")).toMatch(/more than ₹0/);
+    expect(amountProblem("20000000")).toMatch(/at most/);
+    expect(amountProblem("1,250.50")).toBeNull();
+    expect(budgetProblem("")).toBeNull();
+    expect(budgetProblem("-5")).toMatch(/numbers only/);
+  });
+  it("checks the Notion link", () => {
+    expect(notionLinkProblem("", false)).toMatch(/paste/);
+    expect(notionLinkProblem("hello", false)).toMatch(/Copy link/);
+    expect(notionLinkProblem("https://www.notion.so/x", true)).toBeNull();
   });
 });
 
@@ -136,5 +158,86 @@ describe("notion report", () => {
     expect(md).toContain("67%");
     expect(md).toContain("over by");
     expect(md).toContain("\\# \\[dinner\\](x)");
+  });
+});
+
+import { chooseColumns, parseNotionLink, readTable, rowToExpense } from "../lib/notion-import-map";
+import { reportRow } from "../lib/report";
+
+describe("notion import", () => {
+  const fetched = {
+    text: '<data-source url="{{collection://42bec216-d43b-813a-a668-000b38efc544}}">\n<data-source-state>\n{"name":"Spends","schema":{"Item":{"name":"Item","type":"title"},"Price":{"name":"Price","type":"number"},"Paid on":{"name":"Paid on","type":"date"},"Category":{"name":"Category","type":"select"},"Notes":{"name":"Notes","type":"text"}}}\n</data-source-state>',
+  };
+
+  it("reads the table and picks the right columns", () => {
+    const table = readTable(fetched);
+    expect(table?.dataSource).toBe("collection://42bec216-d43b-813a-a668-000b38efc544");
+    expect(chooseColumns(table!.columns)).toEqual({ description: "Item", amount: "Price", date: "Paid on", category: "Category" });
+    expect(chooseColumns([{ name: "Item", type: "title" }])).toBeNull();
+  });
+
+  it("turns rows into expenses and refuses incomplete ones", () => {
+    const columns = { description: "Item", amount: "Price", date: "Paid on", category: "Category" };
+    expect(rowToExpense({ Item: " Chai ", Price: 20.5, "date:Paid on:start": "2026-12-02", Category: "food" }, columns)).toEqual({
+      ok: true,
+      value: { description: "Chai", amountPaise: 2050, spentOn: "2026-12-02", category: "Food" },
+    });
+    expect(rowToExpense({ Item: "Gift", Price: 100, "date:Paid on:start": "2026-12-02", Category: "Gifts" }, columns)).toMatchObject({
+      value: { category: "Other" },
+    });
+    expect(rowToExpense({ Item: "No price", "date:Paid on:start": "2026-12-02" }, columns)).toEqual({ ok: false });
+    expect(rowToExpense({ Item: "No date", Price: 5 }, columns)).toEqual({ ok: false });
+    expect(rowToExpense({ Item: "Negative", Price: -5, "date:Paid on:start": "2026-12-02" }, columns)).toEqual({ ok: false });
+  });
+
+  it("accepts only Notion links", () => {
+    expect(parseNotionLink("https://www.notion.so/team/Spends-42bec216d43b812b92b7c3acf0f19073")).toContain("notion.so");
+    expect(parseNotionLink("42bec216d43b812b92b7c3acf0f19073")).toBe("42bec216d43b812b92b7c3acf0f19073");
+    expect(parseNotionLink("https://evil.example.com/notion.so")).toBeNull();
+    expect(parseNotionLink("http://www.notion.so/x")).toBeNull();
+  });
+
+  it("builds the reports table row", () => {
+    const row = reportRow(
+      {
+        monthName: "December 2026",
+        total: 150050,
+        count: 3,
+        previousTotal: 0,
+        categories: [{ category: "Food", totalPaise: 150050, count: 3 }],
+        budgets: [{ category: "Food", limit: 100000, spent: 150050 }],
+      },
+      "2026-12",
+    );
+    expect(row).toMatchObject({ Month: "December 2026", Total: 1500.5, Expenses: 3, "Top category": "Food", "Over budget": "__YES__", "date:Month start:start": "2026-12-01" });
+  });
+});
+
+import { monthLabel, monthShortLabel } from "../lib/dates";
+
+describe("month names", () => {
+  it("writes months out in full, and short only for charts", () => {
+    expect(monthLabel("2026-12")).toBe("December 2026");
+    expect(monthShortLabel("2026-12")).toBe("Dec");
+    expect(monthShortLabel("2027-01", true)).toBe("Jan 2027");
+  });
+});
+
+describe("short amounts", () => {
+  it("uses K, L and Cr the Indian way", () => {
+    expect(formatINR(35050, "short")).toBe("₹350.5");
+    expect(formatINR(1250000, "short")).toBe("₹12.5K");
+    expect(formatINR(12500000, "short")).toBe("₹1.25L");
+    expect(formatINR(2_00_00_000_00, "short")).toBe("₹2Cr");
+    expect(formatINR(12500000)).toBe("₹1,25,000.00");
+  });
+});
+
+import { dateLabel } from "../lib/dates";
+
+describe("date labels", () => {
+  it("writes dates in words", () => {
+    expect(dateLabel("2026-12-03")).toBe("3 December 2026");
+    expect(dateLabel("2026-12-03", true)).toBe("Thu, 3 December 2026");
   });
 });

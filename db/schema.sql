@@ -24,3 +24,11 @@ CREATE TABLE IF NOT EXISTS notion_auth (
   value      text        NOT NULL,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- Notion rows already brought in as expenses, so "Bring in from Notion" never adds one twice.
+-- The row stays here even if the expense is deleted later, so it isn't brought back.
+CREATE TABLE IF NOT EXISTS notion_imports (
+  notion_row  text PRIMARY KEY,
+  expense_id  integer,
+  imported_at timestamptz NOT NULL DEFAULT now()
+);

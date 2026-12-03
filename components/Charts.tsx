@@ -2,13 +2,13 @@
 
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { categoryColor, type Category } from "@/lib/categories";
-import { formatINR } from "@/lib/money";
+import { formatINR, type AmountStyle } from "@/lib/money";
 
 const compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFractionDigits: 1 });
 const tick = { fill: "var(--muted)", fontSize: 12 };
 const rupeeTick = (paise: number) => `₹${compact.format(paise / 100)}`;
 
-const tooltip = (
+const tooltip = (amountStyle: AmountStyle) => (
   <Tooltip
     cursor={{ fill: "var(--soft)" }}
     contentStyle={{
@@ -19,11 +19,13 @@ const tooltip = (
     }}
     itemStyle={{ color: "var(--foreground)" }}
     labelStyle={{ color: "var(--muted)" }}
-    formatter={(value) => [formatINR(Number(value)), "Spent"]}
+    formatter={(value) => [formatINR(Number(value), amountStyle), "Spent"]}
+    // Bars have a short axis label ("Dec"); the tooltip shows the full month.
+    labelFormatter={(label, payload) => (payload?.[0]?.payload as { name?: string } | undefined)?.name ?? label}
   />
 );
 
-export function DonutChart({ data }: { data: { category: Category; totalPaise: number }[] }) {
+export function DonutChart({ data, amountStyle }: { data: { category: Category; totalPaise: number }[]; amountStyle: AmountStyle }) {
   return (
     <ResponsiveContainer width="100%" height={260}>
       <PieChart>
@@ -42,20 +44,26 @@ export function DonutChart({ data }: { data: { category: Category; totalPaise: n
             <Cell key={d.category} fill={categoryColor(d.category)} />
           ))}
         </Pie>
-        {tooltip}
+        {tooltip(amountStyle)}
       </PieChart>
     </ResponsiveContainer>
   );
 }
 
-export function TrendChart({ data }: { data: { label: string; totalPaise: number }[] }) {
+export function TrendChart({
+  data,
+  amountStyle,
+}: {
+  data: { label: string; name: string; totalPaise: number }[];
+  amountStyle: AmountStyle;
+}) {
   return (
     <ResponsiveContainer width="100%" height={240}>
       <BarChart data={data}>
         <CartesianGrid vertical={false} stroke="var(--border)" />
         <XAxis dataKey="label" tick={tick} axisLine={false} tickLine={false} />
         <YAxis tick={tick} tickFormatter={rupeeTick} width={56} axisLine={false} tickLine={false} />
-        {tooltip}
+        {tooltip(amountStyle)}
         <Bar dataKey="totalPaise" radius={[8, 8, 0, 0]} maxBarSize={44} isAnimationActive={false}>
           {data.map((d, i) => (
             <Cell key={d.label} fill={i === data.length - 1 ? "var(--accent)" : "var(--muted)"} fillOpacity={i === data.length - 1 ? 1 : 0.45} />

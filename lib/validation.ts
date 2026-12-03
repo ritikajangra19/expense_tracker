@@ -1,6 +1,8 @@
+// Form checks shared by the browser (instant messages under each field) and the server
+// (the final word). Messages are written for people, not for developers.
 import { isCategory, type Category } from "./categories";
 import { isValidDate } from "./dates";
-import { parseRupees } from "./money";
+import { MAX_PAISE, parseRupees } from "./money";
 
 export type ExpenseInput = {
   amountPaise: number;
@@ -9,25 +11,87 @@ export type ExpenseInput = {
   spentOn: string;
 };
 
-export type ValidationResult = { ok: true; value: ExpenseInput } | { ok: false; error: string };
+export type ExpenseField = "description" | "amount" | "spentOn" | "category";
+export type FieldErrors<F extends string = string> = Partial<Record<F, string>>;
+
+export type ValidationResult =
+  | { ok: true; value: ExpenseInput }
+  | { ok: false; error: string; fieldErrors: FieldErrors<ExpenseField> };
+
+export const DESCRIPTION_MAX = 200;
+
+/** What's wrong with a typed rupee amount, or null if it's fine. */
+export function amountProblem(input: string): string | null {
+  const text = input.trim().replace(/,/g, "");
+  if (!text) return "Please enter an amount.";
+  if (!/^\d*\.?\d*$/.test(text) || text === ".") return "Use numbers only, like 250 or 250.50.";
+  if ((text.split(".")[1] ?? "").length > 2) return "Use at most 2 digits after the dot, like 250.50.";
+  const paise = parseRupees(text);
+  if (paise === null) {
+    return Number(text) > MAX_PAISE / 100 ? "The amount can be at most ₹1,00,00,000." : "The amount must be more than ₹0.";
+  }
+  return null;
+}
+
+export function descriptionProblem(input: string): string | null {
+  const text = input.trim();
+  if (!text) return "Please say what you spent on, like \"Lunch\" or \"Uber to office\".";
+  if (text.length > DESCRIPTION_MAX) return `Keep it under ${DESCRIPTION_MAX} characters (now ${text.length}).`;
+  return null;
+}
+
+export function dateProblem(input: string): string | null {
+  if (!input) return "Please pick a date.";
+  if (!isValidDate(input)) return "Please pick a date from the calendar.";
+  return null;
+}
+
+/** Checks every expense field at once, so all problems show together. */
+export function checkExpense(fields: Record<ExpenseField, string>): ValidationResult {
+  const fieldErrors: FieldErrors<ExpenseField> = {};
+  const description = descriptionProblem(fields.description);
+  const amount = amountProblem(fields.amount);
+  const date = dateProblem(fields.spentOn.trim());
+  if (description) fieldErrors.description = description;
+  if (amount) fieldErrors.amount = amount;
+  if (date) fieldErrors.spentOn = date;
+  if (!isCategory(fields.category.trim())) fieldErrors.category = "Please choose a category.";
+
+  const problems = Object.values(fieldErrors);
+  if (problems.length) {
+    return { ok: false, error: problems.length === 1 ? problems[0]! : "Please fix the highlighted fields.", fieldErrors };
+  }
+  return {
+    ok: true,
+    value: {
+      amountPaise: parseRupees(fields.amount.trim().replace(/,/g, ""))!,
+      description: fields.description.trim(),
+      category: fields.category.trim() as Category,
+      spentOn: fields.spentOn.trim(),
+    },
+  };
+}
 
 export function validateExpense(form: FormData): ValidationResult {
-  const text = (name: string) => String(form.get(name) ?? "").trim();
+  const text = (name: string) => String(form.get(name) ?? "");
+  return checkExpense({
+    description: text("description"),
+    amount: text("amount"),
+    spentOn: text("spentOn"),
+    category: text("category"),
+  });
+}
 
-  const amountPaise = parseRupees(text("amount"));
-  if (amountPaise === null) {
-    return { ok: false, error: "Enter an amount above 0 and up to 1 crore, with at most 2 decimals." };
-  }
-  const description = text("description");
-  if (description.length < 1 || description.length > 200) {
-    return { ok: false, error: "Enter a description of up to 200 characters." };
-  }
-  const category = text("category");
-  if (!isCategory(category)) return { ok: false, error: "Choose a category." };
-  const spentOn = text("spentOn");
-  if (!isValidDate(spentOn)) return { ok: false, error: "Enter a valid date." };
+/** A budget box may be empty (no limit); otherwise it must be a proper amount. */
+export function budgetProblem(input: string): string | null {
+  return input.trim() === "" ? null : amountProblem(input);
+}
 
-  return { ok: true, value: { amountPaise, description, category, spentOn } };
+/** The Notion table link box: `isLink` is parseNotionLink's verdict. */
+export function notionLinkProblem(input: string, isLink: boolean): string | null {
+  if (!input.trim()) return "Please paste the link of your Notion table.";
+  if (!isLink) return "This doesn't look like a Notion link. In Notion, open the table, click Share, then Copy link.";
+  return null;
 }
 
 export function parseId(value: unknown): number | null {

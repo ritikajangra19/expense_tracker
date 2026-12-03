@@ -16,10 +16,6 @@ function plain(text: string) {
   return text.replace(/[\\`*_[\]#|<>~]/g, (c) => "\\" + c).replace(/\s+/g, " ").trim();
 }
 
-export function reportTitle(monthName: string) {
-  return `Spending report: ${monthName}`;
-}
-
 export function buildReport(r: ReportInput) {
   const lines = [`Total spent: **${formatINR(r.total)}** across ${r.count} ${r.count === 1 ? "expense" : "expenses"}.`];
   if (r.previousTotal > 0) {
@@ -45,4 +41,17 @@ export function buildReport(r: ReportInput) {
 
   lines.push("", "_Saved from the paisa. expense tracker._");
   return lines.join("\n");
+}
+
+/** The month's row in the Notion reports table: column name -> value, in Notion's format. */
+export function reportRow(r: ReportInput, month: string) {
+  return {
+    Month: r.monthName,
+    "date:Month start:start": `${month}-01`,
+    "date:Month start:is_datetime": 0,
+    Total: r.total / 100,
+    Expenses: r.count,
+    "Top category": r.categories[0]?.category ?? null,
+    "Over budget": r.budgets.some((b) => b.spent > b.limit) ? "__YES__" : "__NO__",
+  };
 }

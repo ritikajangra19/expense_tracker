@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* ---------- Themes: light is ivory with terracotta, dark is warm brown with caramel ---------- */
+/* ---------- Themes: light is ivory with terracotta, dark is neutral near-black with coral ---------- */
 :root,
 [data-theme="light"] {
   color-scheme: light;
@@ -13,8 +13,13 @@
   --muted: #6b5848;
   --accent: #b5532e;
   --accent-ink: #ffffff;
+  --accent-strong: #933f1f;
+  --hover-tint: rgba(43, 29, 20, 0.07);
   --link: #9a4420;
   --danger: #b3261e;
+  --danger-strong: #8c1c16;
+  --danger-ink: #ffffff;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b5848' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --warn: #9a5b00;
   --cat-food: #c2693d;
   --cat-transport: #2f7f8f;
@@ -28,27 +33,33 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #120d0a;
-  --foreground: #f5e9d8;
-  /* Near-black page; warm dark cards with a caramel outline stand out from it. */
-  --card: #231a13;
-  --card-edge: rgba(224, 160, 106, 0.4);
-  --soft: rgba(245, 233, 216, 0.08);
-  --border: rgba(245, 233, 216, 0.18);
-  --muted: #c4ad94;
-  --accent: #e0a06a;
-  --accent-ink: #2b1d14;
-  --link: #efb987;
-  --danger: #ff9b85;
-  --warn: #f0c26b;
-  --cat-food: #e0a06a;
-  --cat-transport: #6fbfc9;
-  --cat-shopping: #e8798f;
-  --cat-bills: #f5e9d8;
-  --cat-health: #b79ce8;
-  --cat-entertainment: #e8c45a;
-  --cat-education: #86aee8;
-  --cat-other: #9c8d7b;
+  /* Neutral near-black page, slightly lighter graphite cards with a hairline edge.
+     Colour comes only from the coral accent (the light theme's terracotta, brightened) and categories. */
+  --background: #0c0c0e;
+  --foreground: #ededef;
+  --card: #161619;
+  --card-edge: rgba(255, 255, 255, 0.09);
+  --soft: rgba(255, 255, 255, 0.05);
+  --border: rgba(255, 255, 255, 0.13);
+  --muted: #a1a1aa;
+  --accent: #f2875e;
+  --accent-ink: #1c0d06;
+  --accent-strong: #ffa985;
+  --hover-tint: rgba(255, 255, 255, 0.07);
+  --link: #f6a382;
+  --danger: #ff8a80;
+  --danger-strong: #ffaba3;
+  --danger-ink: #1f0503;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --warn: #f5c26b;
+  --cat-food: #f2875e;
+  --cat-transport: #5ec4d0;
+  --cat-shopping: #f07aa0;
+  --cat-bills: #d4d4d8;
+  --cat-health: #a993f0;
+  --cat-entertainment: #f2c94c;
+  --cat-education: #6fa3f5;
+  --cat-other: #8b8b94;
 }
 
 @theme inline {
@@ -62,6 +73,7 @@
   --color-accent-ink: var(--accent-ink);
   --color-link: var(--link);
   --color-danger: var(--danger);
+  --color-danger-ink: var(--danger-ink);
   --color-warn: var(--warn);
   --font-sans: var(--font-body), system-ui, sans-serif;
   --font-display: var(--font-display), system-ui, sans-serif;
@@ -116,6 +128,31 @@ body {
   &:focus-visible {
     outline: 2px solid var(--link);
   }
+  /* Inputs use aria-invalid; picker buttons (DatePicker, Select) use data-invalid. */
+  &:is([aria-invalid="true"], [data-invalid]) {
+    border-color: var(--danger);
+  }
+  &:is([aria-invalid="true"], [data-invalid]):focus-visible {
+    outline-color: var(--danger);
+  }
+}
+
+/* The message under a field that needs fixing (components/FieldError.tsx). */
+.field-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--danger);
+  animation: field-error-in 0.18s ease-out;
+}
+@keyframes field-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-2px);
+  }
 }
 
 @utility button-primary {
@@ -125,16 +162,14 @@ body {
   gap: 0.5rem;
   cursor: pointer;
   border-radius: 999px;
-  background: var(--accent);
+  /* Hover: a deeper shade slides in from the left. */
+  background: linear-gradient(var(--accent-strong), var(--accent-strong)) no-repeat left / 0% 100% var(--accent);
   padding: 0.6rem 1.25rem;
   font-weight: 600;
   color: var(--accent-ink);
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+  transition: background-size 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
   &:hover:not(:disabled) {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px -8px var(--accent);
+    background-size: 100% 100%;
   }
   &:disabled {
     cursor: default;
@@ -145,17 +180,53 @@ body {
 @utility button-ghost {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
   cursor: pointer;
   border-radius: 999px;
   border: 1px solid var(--card-edge);
-  background: color-mix(in srgb, var(--card) 85%, transparent);
-  backdrop-filter: blur(8px);
+  /* Hover: a soft tint slides in from the left. */
+  background: linear-gradient(var(--hover-tint), var(--hover-tint)) no-repeat left / 0% 100% var(--card);
   padding: 0.5rem 1rem;
   font-weight: 500;
-  transition: border-color 0.2s ease;
-  &:hover {
-    border-color: var(--foreground);
+  transition:
+    background-size 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    border-color 0.2s ease;
+  &:hover:not(:disabled) {
+    background-size: 100% 100%;
+    border-color: var(--border);
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+/* Smaller size for buttons inside cards and rows: "See all", "Edit", "Delete". */
+@utility button-sm {
+  padding: 0.3rem 0.85rem;
+  font-size: 0.875rem;
+}
+
+/* Confirm button for things that can't be undone (inside the confirm box). */
+@utility button-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  border-radius: 999px;
+  background: linear-gradient(var(--danger-strong), var(--danger-strong)) no-repeat left / 0% 100% var(--danger);
+  padding: 0.6rem 1.25rem;
+  font-weight: 600;
+  color: var(--danger-ink);
+  transition: background-size 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+  &:hover:not(:disabled) {
+    background-size: 100% 100%;
+  }
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
   }
 }
 
@@ -165,6 +236,209 @@ body {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+/* ---------- Form controls follow the theme (calendar, dropdown, checkbox) ---------- */
+html {
+  accent-color: var(--accent);
+}
+
+select.field {
+  appearance: none;
+  background-image: var(--chevron);
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  padding-right: 2.25rem;
+  cursor: pointer;
+}
+select.field option {
+  background: var(--card);
+  color: var(--foreground);
+}
+
+.field::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.7;
+}
+.field::-webkit-calendar-picker-indicator:hover {
+  opacity: 1;
+}
+
+input[type="checkbox"],
+input[type="radio"] {
+  appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex-shrink: 0;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  border: 1.5px solid var(--border);
+  border-radius: 0.35rem;
+  background: var(--background);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease;
+}
+input[type="radio"] {
+  border-radius: 999px;
+}
+input[type="checkbox"]::before {
+  content: "";
+  width: 0.65rem;
+  height: 0.65rem;
+  background: var(--accent-ink);
+  clip-path: polygon(14% 44%, 0 65%, 50% 100%, 100% 16%, 80% 0%, 43% 62%);
+  transform: scale(0);
+  transition: transform 0.12s ease;
+}
+input[type="radio"]::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--accent-ink);
+  transform: scale(0);
+  transition: transform 0.12s ease;
+}
+input[type="checkbox"]:checked,
+input[type="radio"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+input[type="checkbox"]:checked::before,
+input[type="radio"]:checked::before {
+  transform: scale(1);
+}
+input[type="checkbox"]:focus-visible,
+input[type="radio"]:focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+/* Every button and link gets the same keyboard focus ring. */
+:where(a, button, summary):focus-visible {
+  outline: 2px solid var(--link);
+  outline-offset: 2px;
+}
+
+.button-ghost.text-danger:hover {
+  border-color: var(--danger);
+}
+
+/* ---------- Pop-up windows: confirm box (Feedback.tsx) and forms (Modal.tsx) ---------- */
+.modal {
+  margin: auto;
+  width: min(26rem, calc(100% - 2rem));
+  /* Visible so a calendar or dropdown inside can reach past the window's edge. */
+  overflow: visible;
+  border-radius: 1.25rem;
+  border: 1px solid var(--card-edge);
+  background: var(--card);
+  color: var(--foreground);
+  padding: 0;
+  box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.5);
+}
+.modal-wide {
+  width: min(36rem, calc(100% - 2rem));
+}
+.modal[open] {
+  animation: rise 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.modal::backdrop {
+  background: rgba(0, 0, 0, 0.55);
+}
+
+/* ---------- Pop-ups: calendar and dropdown (components/DatePicker.tsx, Select.tsx) ---------- */
+.popover {
+  z-index: 40;
+  border-radius: 1rem;
+  border: 1px solid var(--card-edge);
+  background: var(--card);
+  color: var(--foreground);
+  padding: 0.75rem;
+  box-shadow: 0 18px 48px -16px rgba(0, 0, 0, 0.5);
+  animation: pop-in 0.16s ease-out both;
+  /* Long lists still scroll with the mouse wheel, touchpad or finger; the bar itself is hidden. */
+  scrollbar-width: none;
+}
+.popover::-webkit-scrollbar {
+  display: none;
+}
+/* Animated sections each form their own layer; lift the one holding an open pop-up above its neighbours. */
+.rise:has(.popover),
+.reveal:has(.popover),
+.card:has(.popover) {
+  position: relative;
+  z-index: 30;
+}
+.popover button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+/* ---------- Toasts (components/Feedback.tsx) ---------- */
+/* Top-right on wide screens, full width at the top on phones. */
+.toast-stack {
+  position: fixed;
+  top: 1rem;
+  right: 1rem;
+  left: 1rem;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.5rem;
+  pointer-events: none;
+}
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(22rem, 100%);
+  border-radius: 0.75rem;
+  border: 1px solid var(--card-edge);
+  background: var(--card);
+  padding: 0.7rem 0.6rem 0.7rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 500;
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+  animation: slide-in 0.3s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.toast-bad {
+  border-color: var(--danger);
+}
+.toast-close {
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  color: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+.toast-close:hover {
+  background: var(--hover-tint);
+  color: var(--foreground);
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
 }
 
 /* ---------- Motion ---------- */
@@ -230,7 +504,10 @@ body {
   }
   .skeleton,
   .bar-grow,
-  .rise {
+  .rise,
+  .modal[open],
+  .toast,
+  .field-error {
     animation: none;
   }
   .js .reveal {

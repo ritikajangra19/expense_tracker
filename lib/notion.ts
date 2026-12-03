@@ -13,7 +13,10 @@ import { query } from "./db";
 // Notion's hosted MCP server. The app is an MCP client of it; no custom server is involved.
 export const NOTION_MCP_URL = new URL("https://mcp.notion.com/mcp");
 
-type Name = "client" | "tokens" | "verifier" | "state";
+// Sign-in data, plus small app settings kept per site:
+// "reports" (the monthly reports table), "import" (the table to bring expenses in from),
+// "auto" (monthly automatic save on/off) and "report:YYYY-MM" (that month's row in the reports table).
+type Name = "client" | "tokens" | "verifier" | "state" | "reports" | "import" | "auto" | `report:${string}`;
 
 // --- Encrypted storage. Each site address (localhost, the Vercel domain) signs in separately,
 // because Notion registers the app once per redirect address.
@@ -130,6 +133,17 @@ export async function isNotionConnected(origin: string) {
   return (await read<OAuthTokens>(origin, "tokens")) !== undefined;
 }
 
+/** What the dashboard's Notion card needs to know. */
+export async function notionStatus(origin: string) {
+  const [tokens, reports, auto, importLink] = await Promise.all([
+    read<OAuthTokens>(origin, "tokens"),
+    read<{ url: string }>(origin, "reports"),
+    read<boolean>(origin, "auto"),
+    read<string>(origin, "import"),
+  ]);
+  return { connected: tokens !== undefined, reportsUrl: reports?.url, autoMonthly: auto !== false, importLink };
+}
+
 /** Returns the Notion sign-in page to send the browser to, or null if already connected. */
 export async function startNotionSignIn(origin: string) {
   const provider = new NotionAuth(origin);
@@ -150,42 +164,67 @@ export async function disconnectNotion(origin: string) {
   await remove(origin, ["tokens", "verifier", "state"]);
 }
 
-/** Finds the new page's address in the tool's reply: a Notion link, or else a page id. */
-export function pageUrl(text: string) {
-  const link = text.match(/https:\/\/(?:[\w-]+\.)*notion\.(?:so|com|site)\/[^\s"'`)\]<>]+/)?.[0];
-  if (link) return link;
-  const id = text.match(/\b[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\b/i)?.[0];
-  return id ? `https://www.notion.so/${id.replace(/-/g, "")}` : undefined;
+/** Small per-site settings stored next to the sign-in data. */
+export const notionSettings = {
+  get: <T>(origin: string, name: Name) => read<T>(origin, name),
+  set: (origin: string, name: Name, value: unknown) => write(origin, name, value),
+  remove: (origin: string, names: Name[]) => remove(origin, names),
+};
+
+/** A friendly problem message for people; the details go to the server log. */
+export class NotionProblem extends Error {
+  constructor(
+    message: string,
+    readonly reconnect = false,
+  ) {
+    super(message);
+  }
 }
 
-export type SaveResult = { ok: true; url?: string } | { ok: false; error: string; reconnect?: boolean };
+export type NotionCall = <T = unknown>(tool: string, args: Record<string, unknown>) => Promise<T>;
 
-/** Creates a private page in the connected Notion workspace through the `notion-create-pages` tool. */
-export async function createNotionPage(origin: string, title: string, markdown: string): Promise<SaveResult> {
+/**
+ * Opens one connection to Notion's MCP server, runs `work`, and closes it.
+ * Tool replies are parsed from JSON; a refused call throws `ToolError`.
+ * One connection per action keeps token refreshes from overlapping.
+ */
+export async function withNotion<T>(origin: string, work: (call: NotionCall) => Promise<T>): Promise<T> {
   const client = new Client({ name: "paisa-expense-tracker", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(NOTION_MCP_URL, { authProvider: new NotionAuth(origin) });
-  try {
-    await client.connect(transport);
-    const result = await client.callTool({
-      name: "notion-create-pages",
-      arguments: { pages: [{ properties: { title }, content: markdown }] },
-    });
+  const call: NotionCall = async (tool, args) => {
+    const result = await client.callTool({ name: tool, arguments: args });
     const text = Array.isArray(result.content)
       ? result.content.map((c) => (c.type === "text" ? c.text : "")).join("\n")
       : "";
-    if (result.isError) {
-      console.error("Notion refused the page", text.slice(0, 500));
-      return { ok: false, error: "Notion couldn't save the report. Please try again." };
+    if (result.isError) throw new ToolError(tool, text);
+    try {
+      return JSON.parse(text);
+    } catch {
+      return text as never;
     }
-    return { ok: true, url: pageUrl(text) };
+  };
+  try {
+    await client.connect(transport);
+    return await work(call);
   } catch (error) {
+    if (error instanceof NotionProblem) throw error;
     if (error instanceof UnauthorizedError) {
       await disconnectNotion(origin);
-      return { ok: false, error: "Your Notion connection has ended. Please connect Notion again.", reconnect: true };
+      throw new NotionProblem("Your Notion connection has ended. Please connect Notion again.", true);
     }
-    console.error("Saving to Notion failed", error);
-    return { ok: false, error: "Couldn't reach Notion. Please try again in a moment." };
+    console.error("Notion request failed", error instanceof ToolError ? `${error.tool}: ${error.details}` : error);
+    throw new NotionProblem("Couldn't finish this in Notion. Please try again in a moment.");
   } finally {
     await client.close().catch(() => {});
+  }
+}
+
+/** Notion refused a tool call. `details` is Notion's own message (for logs only). */
+export class ToolError extends Error {
+  constructor(
+    readonly tool: string,
+    readonly details: string,
+  ) {
+    super(`${tool} failed`);
   }
 }

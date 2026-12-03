@@ -37,11 +37,6 @@ export async function listExpenses(filter: Filters & { limit?: number } = {}) {
   );
 }
 
-export async function getExpense(id: number): Promise<Expense | undefined> {
-  const rows = await query<Expense>(`SELECT ${COLUMNS} FROM expenses WHERE id = $1`, [id]);
-  return rows[0];
-}
-
 export async function createExpense(e: ExpenseInput) {
   await query(
     `INSERT INTO expenses (amount_paise, description, category, spent_on) VALUES ($1, $2, $3, $4)`,

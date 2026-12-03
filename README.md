@@ -10,7 +10,7 @@ Built with Next.js, Postgres (Neon), Transformers.js and Recharts.
 - Automatic category suggestions from a small Hugging Face model that runs in your browser.
 - Dashboard with a count-up total, comparison with last month, category donut, 6-month chart and latest expenses.
 - Monthly budgets per category with progress bars.
-- Light (ivory with terracotta) and dark (warm brown with caramel) themes; the new theme spreads out from the toggle button.
+- Light (ivory with terracotta) and dark (near-black with coral) themes; the new theme spreads out from the toggle button.
 - Plain backgrounds, with gentle fade-in and count-up animations that switch off if your device asks for reduced motion.
 
 ## Run on your computer
@@ -45,14 +45,16 @@ Run `npm run db:setup` again after updating the code, because new versions can a
 
 To try changes without touching Neon, start the app with `LOCAL_DB=1` (for example `set LOCAL_DB=1&& npm run dev` in a Windows terminal). It uses the local `.pglite` database instead.
 
-## Save reports to Notion (MCP inside the app)
+## Notion (MCP inside the app)
 
-The dashboard has a **Notion report** card. The app is an MCP client of Notion's hosted MCP server (`https://mcp.notion.com/mcp`) and calls its `notion-create-pages` tool. No custom MCP server is involved.
+The dashboard has a **Notion** card. The app is an MCP client of Notion's hosted MCP server (`https://mcp.notion.com/mcp`) and uses its tools (`notion-create-database`, `notion-create-pages`, `notion-update-page`, `notion-fetch`, `notion-query-data-sources`). No custom MCP server is involved.
 
 1. Click **Connect Notion** and allow access on Notion's page. The app registers itself with Notion automatically (OAuth with PKCE), so there is no key to copy.
-2. Click **Save <month> to Notion**. A private page with the month's total, categories and budgets appears in your Notion.
+2. **Monthly report:** click **Save <month> to Notion**. The first save creates a table called "paisa. monthly reports" (Month, Total, Top category, Over budget). Each month gets one row with the full report inside; saving a month again updates its row instead of adding a new one.
+3. **Automatic report:** with the box ticked, the Vercel site saves last month on the 1st of each month at about 06:00 IST (Vercel Cron, see `vercel.json`).
+4. **Bring in from Notion:** paste the link of a Notion table that has a name, an amount (number) and a date column. New rows become expenses; rows brought in before are skipped (table `notion_imports`). Up to 100 rows per click.
 
-Sign-in data is stored encrypted in the `notion_auth` table, using a key derived from `SESSION_SECRET`. Changing `SESSION_SECRET` means connecting again. Your computer (localhost) and the Vercel site connect separately. Run `npm run db:setup` once to create the table.
+Sign-in data and these settings are stored encrypted in the `notion_auth` table, using a key derived from `SESSION_SECRET`. Changing `SESSION_SECRET` means connecting again. Your computer (localhost) and the Vercel site connect separately. Run `npm run db:setup` to create the tables.
 
 ## MCP with Docker MCP Toolkit
 
@@ -74,7 +76,8 @@ Neon MCP can change and delete data. Read each query before you approve it.
 2. Push the project to a GitHub repository.
 3. In Vercel, import the repository.
 4. Add `DATABASE_URL`, `APP_PASSWORD` and `SESSION_SECRET` under **Environment Variables**. Use new, strong values.
-5. Deploy.
+5. For the automatic Notion report, also add `CRON_SECRET` (16+ random characters). Vercel sends it with each cron call. Keep **Automatically expose System Environment Variables** on, or set `APP_URL` to the site's domain (without `https://`).
+6. Deploy, then run `npm run db:setup` against the live database once after schema changes.
 
 Vercel's free Hobby plan is for personal, non-commercial use.
 

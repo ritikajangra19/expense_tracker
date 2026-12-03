@@ -2,14 +2,16 @@ import Link from "next/link";
 import { CountUp } from "@/components/CountUp";
 import { DonutChart, TrendChart } from "@/components/Charts";
 import { Header } from "@/components/Header";
+import { MonthSwitcher } from "@/components/MonthSwitcher";
 import { NotionCard } from "@/components/NotionCard";
 import { Reveal } from "@/components/Reveal";
 import { requireAuth } from "@/lib/auth";
 import { categoryColor } from "@/lib/categories";
-import { addMonths, isValidMonth, monthLabel, todayIST } from "@/lib/dates";
+import { addMonths, dateLabel, isValidMonth, monthLabel, monthShortLabel, todayIST } from "@/lib/dates";
 import { biggestExpense, categoryTotals, listBudgets, listExpenses, monthlyTotals } from "@/lib/expenses";
 import { formatINR } from "@/lib/money";
-import { isNotionConnected } from "@/lib/notion";
+import { getAmountStyle } from "@/lib/prefs";
+import { notionStatus } from "@/lib/notion";
 import { requestOrigin } from "@/lib/origin";
 
 function daysCounted(month: string, today: string) {
@@ -24,13 +26,14 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   const today = todayIST();
   const month = typeof params.month === "string" && isValidMonth(params.month) ? params.month : today.slice(0, 7);
 
-  const [categories, trend, recent, biggest, budgets, notionConnected] = await Promise.all([
+  const [categories, trend, recent, biggest, budgets, notion, amounts] = await Promise.all([
     categoryTotals(month),
     monthlyTotals(month),
     listExpenses({ month, limit: 5 }),
     biggestExpense(month),
     listBudgets(),
-    requestOrigin().then(isNotionConnected),
+    requestOrigin().then(notionStatus),
+    getAmountStyle(),
   ]);
   const notice = typeof params.notion === "string" ? params.notion : undefined;
 
@@ -44,9 +47,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
 
   const stats = [
     { label: "Expenses", value: String(count) },
-    { label: "Daily average", value: formatINR(dailyAverage) },
+    { label: "Daily average", value: formatINR(dailyAverage, amounts) },
     { label: "Top category", value: categories[0]?.category ?? "None" },
-    { label: "Biggest expense", value: biggest ? formatINR(biggest.amountPaise) : "None", note: biggest?.description },
+    { label: "Biggest expense", value: biggest ? formatINR(biggest.amountPaise, amounts) : "None", note: biggest?.description },
   ];
 
   return (
@@ -59,10 +62,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
             <Link href={{ pathname: "/", query: { month: addMonths(month, -1) } }} className="button-ghost" aria-label="Previous month">
               ←
             </Link>
-            <form action="/" className="flex items-center gap-2">
-              <input className="field !mt-0 !w-auto" type="month" name="month" defaultValue={month} key={month} required aria-label="Month" />
-              <button className="button-ghost">Show</button>
-            </form>
+            <MonthSwitcher month={month} />
             <Link href={{ pathname: "/", query: { month: addMonths(month, 1) } }} className="button-ghost" aria-label="Next month">
               →
             </Link>
@@ -76,7 +76,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
               className="rise font-display text-[clamp(2.75rem,11vw,6.5rem)] font-extrabold leading-none tracking-tight"
               style={{ "--d": "160ms" } as React.CSSProperties}
             >
-              <CountUp key={total} paise={total} />
+              <CountUp key={`${total}-${amounts}`} paise={total} amountStyle={amounts} />
             </h1>
             <p className="rise max-w-md text-lg text-muted" style={{ "--d": "260ms" } as React.CSSProperties}>
               {change === null
@@ -106,7 +106,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
               <h2 className="font-display text-xl font-bold">Where it went</h2>
               {categories.length ? (
                 <>
-                  <DonutChart data={categories} />
+                  <DonutChart data={categories} amountStyle={amounts} />
                   <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                     {categories.map((c) => (
                       <li key={c.category} className="flex items-center gap-2 text-sm">
@@ -118,19 +118,20 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
                   </ul>
                 </>
               ) : (
-                <p className="mt-4 text-muted">
-                  Nothing this month yet. <Link href="/expenses" className="font-semibold text-link underline">Add an expense</Link>.
-                </p>
+                <div className="mt-4 flex flex-col items-start gap-3">
+                  <p className="text-muted">Nothing this month yet.</p>
+                  <Link href="/expenses" className="button-ghost button-sm">Add an expense</Link>
+                </div>
               )}
             </section>
           </Reveal>
 
           <Reveal delay={100}>
             <section className="card h-full">
-              <div className="flex items-baseline justify-between">
+              <div className="flex items-center justify-between gap-3">
                 <h2 className="font-display text-xl font-bold">Budgets</h2>
-                <Link href="/budgets" className="text-sm font-semibold text-link underline">
-                  Edit
+                <Link href="/budgets" className="button-ghost button-sm">
+                  Edit budgets
                 </Link>
               </div>
               {budgetRows.length ? (
@@ -143,7 +144,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
                         <div className="flex justify-between text-sm">
                           <span className="font-medium">{category}</span>
                           <span className={`tabular-nums ${state === "over" ? "text-danger" : state === "close" ? "text-warn" : "text-muted"}`}>
-                            {formatINR(spent)} of {formatINR(limit)}
+                            {formatINR(spent, amounts)} of {formatINR(limit, amounts)}
                             {state === "over" && " (over)"}
                           </span>
                         </div>
@@ -161,10 +162,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
                   })}
                 </ul>
               ) : (
-                <p className="mt-4 text-muted">
-                  Set a monthly limit per category and track it here.{" "}
-                  <Link href="/budgets" className="font-semibold text-link underline">Set budgets</Link>.
-                </p>
+                <p className="mt-4 text-muted">Set a monthly limit per category and track it here.</p>
               )}
             </section>
           </Reveal>
@@ -174,16 +172,23 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
           <section className="card">
             <h2 className="font-display text-xl font-bold">Last 6 months</h2>
             <div className="mt-3">
-              <TrendChart data={trend.map((t) => ({ label: monthLabel(t.month), totalPaise: t.totalPaise }))} />
+              <TrendChart
+                amountStyle={amounts}
+                data={trend.map((t, i) => ({
+                  label: monthShortLabel(t.month, i === 0 || t.month.endsWith("-01")),
+                  name: monthLabel(t.month),
+                  totalPaise: t.totalPaise,
+                }))}
+              />
             </div>
           </section>
         </Reveal>
 
         <Reveal>
           <section className="card">
-            <div className="flex items-baseline justify-between">
+            <div className="flex items-center justify-between gap-3">
               <h2 className="font-display text-xl font-bold">Latest</h2>
-              <Link href={{ pathname: "/expenses", query: { month } }} className="text-sm font-semibold text-link underline">
+              <Link href={{ pathname: "/expenses", query: { month } }} className="button-ghost button-sm">
                 See all
               </Link>
             </div>
@@ -194,9 +199,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
                     <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: categoryColor(e.category) }} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{e.description}</p>
-                      <p className="text-xs text-muted">{e.category} · {e.spentOn}</p>
+                      <p className="text-xs text-muted">{e.category} · {dateLabel(e.spentOn)}</p>
                     </div>
-                    <p className="tabular-nums font-semibold">{formatINR(e.amountPaise)}</p>
+                    <p className="tabular-nums font-semibold">{formatINR(e.amountPaise, amounts)}</p>
                   </li>
                 ))}
               </ul>
@@ -207,7 +212,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
         </Reveal>
 
         <Reveal>
-          <NotionCard connected={notionConnected} month={month} monthName={monthLabel(month)} notice={notice} />
+          <NotionCard {...notion} month={month} monthName={monthLabel(month)} notice={notice} />
         </Reveal>
       </main>
     </>
