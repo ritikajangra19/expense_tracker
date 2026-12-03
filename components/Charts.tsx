@@ -13,7 +13,7 @@ const tooltip = (
     cursor={{ fill: "var(--soft)" }}
     contentStyle={{
       background: "var(--card)",
-      border: "1px solid var(--border)",
+      border: "1px solid var(--card-edge)",
       borderRadius: 12,
       color: "var(--foreground)",
     }}

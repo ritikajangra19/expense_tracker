@@ -11,8 +11,9 @@ export const metadata: Metadata = {
 };
 
 // Runs before the first paint so the saved theme never flashes the wrong colours.
-const themeScript = `try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}document.documentElement.classList.add("js")`;
-
+// It also reloads the page when the browser restores an old copy from memory
+// (Back button, reopened tab), so old styles and totals never show.
+const themeScript = `try{var t=localStorage.getItem("theme");if(t!=="light"&&t!=="dark"){t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.dataset.theme=t}catch(e){}document.documentElement.classList.add("js");addEventListener("pageshow",function(e){if(e.persisted)location.reload()})`;
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable}`} data-scroll-behavior="smooth" suppressHydrationWarning>

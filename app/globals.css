@@ -7,6 +7,7 @@
   --background: #f6f1e9;
   --foreground: #2b1d14;
   --card: #fffdf9;
+  --card-edge: rgba(43, 29, 20, 0.14);
   --soft: rgba(43, 29, 20, 0.06);
   --border: rgba(43, 29, 20, 0.14);
   --muted: #6b5848;
@@ -27,9 +28,11 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #3a2a1f;
+  --background: #2a1b12;
   --foreground: #f5e9d8;
-  --card: #463427;
+  /* Caramel-tinted cards with a caramel outline, so they stand out from the background. */
+  --card: #432c1d;
+  --card-edge: rgba(224, 160, 106, 0.4);
   --soft: rgba(245, 233, 216, 0.08);
   --border: rgba(245, 233, 216, 0.18);
   --muted: #c4ad94;
@@ -96,7 +99,7 @@ body {
 /* ---------- Reusable pieces ---------- */
 @utility card {
   border-radius: 1.25rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--card-edge);
   background: var(--card);
   padding: 1.25rem;
 }
@@ -145,7 +148,7 @@ body {
   gap: 0.4rem;
   cursor: pointer;
   border-radius: 999px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--card-edge);
   background: color-mix(in srgb, var(--card) 85%, transparent);
   backdrop-filter: blur(8px);
   padding: 0.5rem 1rem;
@@ -208,10 +211,24 @@ body {
   display: none;
 }
 
+/* Grey placeholder blocks shown while a page loads. */
+.skeleton {
+  border-radius: 0.6rem;
+  background: var(--soft);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
+  .skeleton,
   .bar-grow,
   .rise {
     animation: none;
