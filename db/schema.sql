@@ -16,3 +16,11 @@ CREATE TABLE IF NOT EXISTS budgets (
     ('Food','Transport','Shopping','Bills','Health','Entertainment','Education','Other')),
   amount_paise integer NOT NULL CHECK (amount_paise > 0)
 );
+
+-- Notion sign-in data for the "Save to Notion" button (client registration, tokens).
+-- Values are encrypted with a key derived from SESSION_SECRET.
+CREATE TABLE IF NOT EXISTS notion_auth (
+  key        text PRIMARY KEY,
+  value      text        NOT NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);

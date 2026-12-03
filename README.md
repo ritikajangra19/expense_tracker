@@ -45,9 +45,18 @@ Run `npm run db:setup` again after updating the code, because new versions can a
 
 To try changes without touching Neon, start the app with `LOCAL_DB=1` (for example `set LOCAL_DB=1&& npm run dev` in a Windows terminal). It uses the local `.pglite` database instead.
 
+## Save reports to Notion (MCP inside the app)
+
+The dashboard has a **Notion report** card. The app is an MCP client of Notion's hosted MCP server (`https://mcp.notion.com/mcp`) and calls its `notion-create-pages` tool. No custom MCP server is involved.
+
+1. Click **Connect Notion** and allow access on Notion's page. The app registers itself with Notion automatically (OAuth with PKCE), so there is no key to copy.
+2. Click **Save <month> to Notion**. A private page with the month's total, categories and budgets appears in your Notion.
+
+Sign-in data is stored encrypted in the `notion_auth` table, using a key derived from `SESSION_SECRET`. Changing `SESSION_SECRET` means connecting again. Your computer (localhost) and the Vercel site connect separately. Run `npm run db:setup` once to create the table.
+
 ## MCP with Docker MCP Toolkit
 
-These MCP servers help you build the app and ask about your data from Claude Code. The app itself does not use them.
+These MCP servers help you build the app and ask about your data from Claude Code. They are separate from the Notion feature above.
 
 1. Open Docker Desktop and go to **MCP Toolkit** (if missing: **Settings → Beta features → Enable Docker MCP Toolkit**).
 2. Under **Profiles**, create `expense-tracker`.

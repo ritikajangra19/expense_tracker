@@ -114,3 +114,27 @@ describe("categorizer", () => {
     expect(pickCategory([0.1, 0.2], examples)).toBe("Other");
   });
 });
+
+import { buildReport } from "../lib/report";
+
+describe("notion report", () => {
+  it("summarises totals, categories and budgets, and escapes descriptions", () => {
+    const md = buildReport({
+      monthName: "December 2026",
+      total: 150000,
+      count: 3,
+      previousTotal: 100000,
+      categories: [
+        { category: "Food", totalPaise: 100000, count: 2 },
+        { category: "Bills", totalPaise: 50000, count: 1 },
+      ],
+      budgets: [{ category: "Food", limit: 80000, spent: 100000 }],
+      biggest: { description: "# [dinner](x)", amountPaise: 90000, spentOn: "2026-12-02" },
+    });
+    expect(md).toContain("50% more than last month");
+    expect(md).toContain("- Food:");
+    expect(md).toContain("67%");
+    expect(md).toContain("over by");
+    expect(md).toContain("\\# \\[dinner\\](x)");
+  });
+});

@@ -2,12 +2,15 @@ import Link from "next/link";
 import { CountUp } from "@/components/CountUp";
 import { DonutChart, TrendChart } from "@/components/Charts";
 import { Header } from "@/components/Header";
+import { NotionCard } from "@/components/NotionCard";
 import { Reveal } from "@/components/Reveal";
 import { requireAuth } from "@/lib/auth";
 import { categoryColor } from "@/lib/categories";
 import { addMonths, isValidMonth, monthLabel, todayIST } from "@/lib/dates";
 import { biggestExpense, categoryTotals, listBudgets, listExpenses, monthlyTotals } from "@/lib/expenses";
 import { formatINR } from "@/lib/money";
+import { isNotionConnected } from "@/lib/notion";
+import { requestOrigin } from "@/lib/origin";
 
 function daysCounted(month: string, today: string) {
   if (month === today.slice(0, 7)) return Number(today.slice(8, 10));
@@ -21,13 +24,15 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   const today = todayIST();
   const month = typeof params.month === "string" && isValidMonth(params.month) ? params.month : today.slice(0, 7);
 
-  const [categories, trend, recent, biggest, budgets] = await Promise.all([
+  const [categories, trend, recent, biggest, budgets, notionConnected] = await Promise.all([
     categoryTotals(month),
     monthlyTotals(month),
     listExpenses({ month, limit: 5 }),
     biggestExpense(month),
     listBudgets(),
+    requestOrigin().then(isNotionConnected),
   ]);
+  const notice = typeof params.notion === "string" ? params.notion : undefined;
 
   const total = categories.reduce((sum, c) => sum + c.totalPaise, 0);
   const count = categories.reduce((sum, c) => sum + c.count, 0);
@@ -199,6 +204,10 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
               <p className="mt-3 text-muted">No expenses in {monthLabel(month)}.</p>
             )}
           </section>
+        </Reveal>
+
+        <Reveal>
+          <NotionCard connected={notionConnected} month={month} monthName={monthLabel(month)} notice={notice} />
         </Reveal>
       </main>
     </>

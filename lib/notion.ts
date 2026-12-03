@@ -1,0 +1,188 @@
+import "server-only";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { auth, UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
+import { Client } from "@modelcontextprotocol/sdk/client/index.js";
+import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
+import type {
+  OAuthClientInformationMixed,
+  OAuthClientMetadata,
+  OAuthTokens,
+} from "@modelcontextprotocol/sdk/shared/auth.js";
+import { query } from "./db";
+
+// Notion's hosted MCP server. The app is an MCP client of it; no custom server is involved.
+export const NOTION_MCP_URL = new URL("https://mcp.notion.com/mcp");
+
+type Name = "client" | "tokens" | "verifier" | "state";
+
+// --- Encrypted storage. Each site address (localhost, the Vercel domain) signs in separately,
+// because Notion registers the app once per redirect address.
+
+function key() {
+  const secret = process.env.SESSION_SECRET ?? "";
+  if (secret.length < 32) throw new Error("SESSION_SECRET is missing or too short.");
+  return createHash("sha256").update(`notion-auth:${secret}`).digest();
+}
+
+function encrypt(value: unknown) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key(), iv);
+  const data = Buffer.concat([cipher.update(JSON.stringify(value), "utf8"), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]).toString("base64");
+}
+
+function decrypt<T>(text: string): T | undefined {
+  try {
+    const raw = Buffer.from(text, "base64");
+    const decipher = createDecipheriv("aes-256-gcm", key(), raw.subarray(0, 12));
+    decipher.setAuthTag(raw.subarray(12, 28));
+    return JSON.parse(Buffer.concat([decipher.update(raw.subarray(28)), decipher.final()]).toString("utf8"));
+  } catch {
+    // A changed SESSION_SECRET makes old values unreadable; treat them as missing.
+    return undefined;
+  }
+}
+
+async function read<T>(origin: string, name: Name) {
+  const rows = await query<{ value: string }>("SELECT value FROM notion_auth WHERE key = $1", [`${origin}|${name}`]);
+  return rows[0] ? decrypt<T>(rows[0].value) : undefined;
+}
+
+async function write(origin: string, name: Name, value: unknown) {
+  await query(
+    `INSERT INTO notion_auth (key, value) VALUES ($1, $2)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
+    [`${origin}|${name}`, encrypt(value)],
+  );
+}
+
+async function remove(origin: string, names: Name[]) {
+  await query("DELETE FROM notion_auth WHERE key = ANY($1)", [names.map((n) => `${origin}|${n}`)]);
+}
+
+// --- OAuth client for the MCP SDK.
+
+class NotionAuth implements OAuthClientProvider {
+  authorizationUrl?: URL;
+
+  constructor(private origin: string) {}
+
+  get redirectUrl() {
+    return `${this.origin}/notion/callback`;
+  }
+
+  get clientMetadata(): OAuthClientMetadata {
+    return {
+      client_name: "paisa. expense tracker",
+      redirect_uris: [this.redirectUrl],
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+      token_endpoint_auth_method: "none",
+    };
+  }
+
+  async state() {
+    const state = randomBytes(16).toString("hex");
+    await write(this.origin, "state", state);
+    return state;
+  }
+
+  clientInformation() {
+    return read<OAuthClientInformationMixed>(this.origin, "client");
+  }
+
+  saveClientInformation(info: OAuthClientInformationMixed) {
+    return write(this.origin, "client", info);
+  }
+
+  tokens() {
+    return read<OAuthTokens>(this.origin, "tokens");
+  }
+
+  saveTokens(tokens: OAuthTokens) {
+    return write(this.origin, "tokens", tokens);
+  }
+
+  redirectToAuthorization(url: URL) {
+    // Server code cannot redirect from here; the caller sends the browser to this address.
+    this.authorizationUrl = url;
+  }
+
+  saveCodeVerifier(verifier: string) {
+    return write(this.origin, "verifier", verifier);
+  }
+
+  async codeVerifier() {
+    const verifier = await read<string>(this.origin, "verifier");
+    if (!verifier) throw new Error("The Notion sign-in expired. Try connecting again.");
+    return verifier;
+  }
+
+  async invalidateCredentials(scope: "all" | "client" | "tokens" | "verifier" | "discovery") {
+    if (scope === "all") await remove(this.origin, ["client", "tokens", "verifier", "state"]);
+    else if (scope === "client") await remove(this.origin, ["client"]);
+    else if (scope === "tokens") await remove(this.origin, ["tokens"]);
+    else if (scope === "verifier") await remove(this.origin, ["verifier"]);
+  }
+}
+
+export async function isNotionConnected(origin: string) {
+  return (await read<OAuthTokens>(origin, "tokens")) !== undefined;
+}
+
+/** Returns the Notion sign-in page to send the browser to, or null if already connected. */
+export async function startNotionSignIn(origin: string) {
+  const provider = new NotionAuth(origin);
+  const result = await auth(provider, { serverUrl: NOTION_MCP_URL });
+  return result === "REDIRECT" ? (provider.authorizationUrl ?? null) : null;
+}
+
+export async function finishNotionSignIn(origin: string, code: string, state: string) {
+  const expected = await read<string>(origin, "state");
+  await remove(origin, ["state"]);
+  if (!expected || expected !== state) throw new Error("The sign-in did not match. Try connecting again.");
+  const provider = new NotionAuth(origin);
+  await auth(provider, { serverUrl: NOTION_MCP_URL, authorizationCode: code });
+  await remove(origin, ["verifier"]);
+}
+
+export async function disconnectNotion(origin: string) {
+  await remove(origin, ["tokens", "verifier", "state"]);
+}
+
+/** Finds the new page's address in the tool's reply: a Notion link, or else a page id. */
+export function pageUrl(text: string) {
+  const link = text.match(/https:\/\/(?:[\w-]+\.)*notion\.(?:so|com|site)\/[^\s"'`)\]<>]+/)?.[0];
+  if (link) return link;
+  const id = text.match(/\b[0-9a-f]{8}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{4}-?[0-9a-f]{12}\b/i)?.[0];
+  return id ? `https://www.notion.so/${id.replace(/-/g, "")}` : undefined;
+}
+
+export type SaveResult = { ok: true; url?: string } | { ok: false; error: string; reconnect?: boolean };
+
+/** Creates a private page in the connected Notion workspace through the `notion-create-pages` tool. */
+export async function createNotionPage(origin: string, title: string, markdown: string): Promise<SaveResult> {
+  const client = new Client({ name: "paisa-expense-tracker", version: "1.0.0" });
+  const transport = new StreamableHTTPClientTransport(NOTION_MCP_URL, { authProvider: new NotionAuth(origin) });
+  try {
+    await client.connect(transport);
+    const result = await client.callTool({
+      name: "notion-create-pages",
+      arguments: { pages: [{ properties: { title }, content: markdown }] },
+    });
+    const text = Array.isArray(result.content)
+      ? result.content.map((c) => (c.type === "text" ? c.text : "")).join("\n")
+      : "";
+    if (result.isError) return { ok: false, error: `Notion said: ${text.slice(0, 300) || "unknown error"}` };
+    return { ok: true, url: pageUrl(text) };
+  } catch (error) {
+    if (error instanceof UnauthorizedError) {
+      await disconnectNotion(origin);
+      return { ok: false, error: "Notion sign-in has expired. Connect Notion again.", reconnect: true };
+    }
+    console.error("Saving to Notion failed", error);
+    return { ok: false, error: "Could not reach Notion. Try again in a moment." };
+  } finally {
+    await client.close().catch(() => {});
+  }
+}
