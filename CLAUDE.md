@@ -19,7 +19,8 @@ Expense tracker in Indian rupees with email-and-password accounts; each person s
 ## Databases
 - `.env.local` points at a Neon **dev branch**; Vercel points at the main branch (live data). Local tests never touch live data.
 - Never print `.env.local` or any connection string. Test connections with a script that prints only OK/FAILED.
-- Schema changes: add `CREATE TABLE IF NOT EXISTS` / `ALTER ... IF NOT EXISTS` to `db/schema.sql`, run `npm run db:setup` locally. The live database needs the same run before or right after deploy: tell the user.
+- Schema changes: add `CREATE TABLE IF NOT EXISTS` / `ALTER ... IF NOT EXISTS` to `db/schema.sql`, run `npm run db:setup` locally. The live database gets it automatically: `npm run build` runs `scripts/migrate-on-deploy.mjs` first, which applies the schema only on Vercel production deploys (`VERCEL_ENV=production`).
+- Because the schema is applied while the old version is still live, changes must be additive (new tables, new columns with defaults or nullable). Never rename or drop a column in the same deploy that stops using it; ask the user first. No semicolons in `schema.sql` comments.
 
 ## Rules
 - Build only what the user asked for. Suggest extras; don't add them unasked.

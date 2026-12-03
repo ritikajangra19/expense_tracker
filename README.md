@@ -76,7 +76,7 @@ Neon MCP can change and delete data. Read each query before you approve it.
 2. Push the project to a GitHub repository.
 3. In Vercel, import the repository.
 4. Add `DATABASE_URL` and `SESSION_SECRET` under **Environment Variables** (and `OWNER_EMAIL` only if old data should move into your account). Use new, strong values.
-5. Deploy, then run `npm run db:setup` against the live database once after schema changes.
+5. Deploy. Each production deploy applies `db/schema.sql` to the live database before building (`scripts/migrate-on-deploy.mjs`); if that fails, the deploy stops and the previous version keeps running. Keep **Automatically expose System Environment Variables** on in Vercel, since the script reads `VERCEL_ENV`.
 
 Vercel's free Hobby plan is for personal, non-commercial use.
 
