@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { LogoutButton } from "./LogoutButton";
 import { NavLinks } from "./NavLinks";
+import { NotionAutoSync } from "./NotionAutoSync";
 import { ThemeToggle } from "./ThemeToggle";
 
 export function Header() {
@@ -16,6 +17,7 @@ export function Header() {
         <ThemeToggle />
         <LogoutButton />
       </div>
+      <NotionAutoSync />
     </header>
   );
 }

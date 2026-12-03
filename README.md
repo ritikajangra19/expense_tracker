@@ -47,14 +47,14 @@ To try changes without touching Neon, start the app with `LOCAL_DB=1` (for examp
 
 ## Notion (MCP inside the app)
 
-The dashboard has a **Notion** card. The app is an MCP client of Notion's hosted MCP server (`https://mcp.notion.com/mcp`) and uses its tools (`notion-create-database`, `notion-create-pages`, `notion-update-page`, `notion-fetch`, `notion-query-data-sources`). No custom MCP server is involved.
+The dashboard has a **Notion** card. The app is an MCP client of Notion's hosted MCP server (`https://mcp.notion.com/mcp`) and uses its tools (`notion-create-database`, `notion-create-view`, `notion-query-data-sources`, `notion-create-pages`, `notion-update-page`, `notion-delete-pages`, `notion-fetch`). No custom MCP server is involved.
 
 1. Click **Connect Notion** and allow access on Notion's page. The app registers itself with Notion automatically (OAuth with PKCE), so there is no key to copy.
-2. **Monthly report:** click **Save <month> to Notion**. The first save creates a table called "paisa. monthly reports" (Month, Total, Top category, Over budget). Each month gets one row with the full report inside; saving a month again updates its row instead of adding a new one.
-3. **Automatic report:** with the box ticked, the Vercel site saves last month on the 1st of each month at about 06:00 IST (Vercel Cron, see `vercel.json`).
-4. **Bring in from Notion:** paste the link of a Notion table that has a name, an amount (number) and a date column. New rows become expenses; rows brought in before are skipped (table `notion_imports`). Up to 100 rows per click.
+2. paisa makes a table called **"paisa. expenses"** (Description, Amount, Date, Category, Last edited) and adds every expense to it.
+3. **Both ways:** adding, editing or deleting an expense in paisa updates the table straight after saving. Changes made in the Notion table (new rows, edits, deleted rows) come into paisa when you open a page (at most every 2 minutes) or press **Update now**. If the same expense changed in both places, the later change wins. Rows deleted from paisa go to Notion's Trash.
+4. Rows are read through a saved view called "All expenses" that paisa adds to the table. Notion's free plan limits other ways of reading rows to a few dozen per hour per workspace; reading a view isn't limited.
 
-Sign-in data and these settings are stored encrypted in the `notion_auth` table, using a key derived from `SESSION_SECRET`. Changing `SESSION_SECRET` means connecting again. Your computer (localhost) and the Vercel site connect separately. Run `npm run db:setup` to create the tables.
+Each person has their own table. Sign-in data and settings are stored encrypted in the `notion_auth` table, using a key derived from `SESSION_SECRET`. Changing `SESSION_SECRET` means connecting again. Your computer (localhost) and the Vercel site connect separately. Run `npm run db:setup` to create the tables.
 
 ## MCP with Docker MCP Toolkit
 
@@ -75,13 +75,12 @@ Neon MCP can change and delete data. Read each query before you approve it.
 1. Set up Neon as above.
 2. Push the project to a GitHub repository.
 3. In Vercel, import the repository.
-4. Add `DATABASE_URL`, `APP_PASSWORD` and `SESSION_SECRET` under **Environment Variables**. Use new, strong values.
-5. For the automatic Notion report, also add `CRON_SECRET` (16+ random characters). Vercel sends it with each cron call. Keep **Automatically expose System Environment Variables** on, or set `APP_URL` to the site's domain (without `https://`).
-6. Deploy, then run `npm run db:setup` against the live database once after schema changes.
+4. Add `DATABASE_URL` and `SESSION_SECRET` under **Environment Variables** (and `OWNER_EMAIL` only if old data should move into your account). Use new, strong values.
+5. Deploy, then run `npm run db:setup` against the live database once after schema changes.
 
 Vercel's free Hobby plan is for personal, non-commercial use.
 
-Login protection is simple: one password with a one-second delay after a wrong try. Choose a long password.
+People sign up with an email and password. Passwords are stored only as scrypt hashes, and a wrong login waits one second before answering.
 
 ## Checks
 

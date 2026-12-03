@@ -13,10 +13,8 @@ import { query } from "./db";
 // Notion's hosted MCP server. The app is an MCP client of it; no custom server is involved.
 export const NOTION_MCP_URL = new URL("https://mcp.notion.com/mcp");
 
-// Sign-in data, plus small app settings kept per site:
-// "reports" (the monthly reports table), "import" (the table to bring expenses in from),
-// "auto" (monthly automatic save on/off) and "report:YYYY-MM" (that month's row in the reports table).
-type Name = "client" | "tokens" | "verifier" | "state" | "reports" | "import" | "auto" | `report:${string}`;
+// Sign-in data, plus "expenses": the person's "paisa. expenses" table in Notion (lib/notion-sync.ts).
+type Name = "client" | "tokens" | "verifier" | "state" | "expenses";
 
 // --- Encrypted storage. Each site address (localhost, the Vercel domain) signs in separately,
 // because Notion registers the app once per redirect address.
@@ -145,13 +143,8 @@ export async function isNotionConnected(origin: NotionScope) {
 
 /** What the dashboard's Notion card needs to know. */
 export async function notionStatus(origin: NotionScope) {
-  const [tokens, reports, auto, importLink] = await Promise.all([
-    read<OAuthTokens>(origin, "tokens"),
-    read<{ url: string }>(origin, "reports"),
-    read<boolean>(origin, "auto"),
-    read<string>(origin, "import"),
-  ]);
-  return { connected: tokens !== undefined, reportsUrl: reports?.url, autoMonthly: auto !== false, importLink };
+  const [tokens, table] = await Promise.all([read<OAuthTokens>(origin, "tokens"), read<{ url: string }>(origin, "expenses")]);
+  return { connected: tokens !== undefined, tableUrl: table?.url };
 }
 
 /** Returns the Notion sign-in page to send the browser to, or null if already connected. */
@@ -180,14 +173,6 @@ export const notionSettings = {
   set: (origin: NotionScope, name: Name, value: unknown) => write(origin, name, value),
   remove: (origin: NotionScope, names: Name[]) => remove(origin, names),
 };
-
-/** Which people on this site have Notion connected (used by the monthly job). */
-export async function usersWithNotion(origin: string) {
-  const rows = await query<{ key: string }>(`SELECT key FROM notion_auth WHERE key LIKE $1`, [
-    `${origin.replace(/[\\%_]/g, "\\$&")}|u%|tokens`,
-  ]);
-  return rows.map((r) => Number(r.key.split("|")[1].slice(1))).filter((id) => Number.isInteger(id) && id > 0);
-}
 
 /** A friendly problem message for people; the details go to the server log. */
 export class NotionProblem extends Error {

@@ -214,7 +214,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
         </Reveal>
 
         <Reveal>
-          <NotionCard {...notion} month={month} monthName={monthLabel(month)} notice={notice} />
+          <NotionCard {...notion} notice={notice} />
         </Reveal>
       </main>
     </>

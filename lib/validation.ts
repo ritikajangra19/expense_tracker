@@ -87,13 +87,6 @@ export function budgetProblem(input: string): string | null {
   return input.trim() === "" ? null : amountProblem(input);
 }
 
-/** The Notion table link box: `isLink` is parseNotionLink's verdict. */
-export function notionLinkProblem(input: string, isLink: boolean): string | null {
-  if (!input.trim()) return "Please paste the link of your Notion table.";
-  if (!isLink) return "This doesn't look like a Notion link. In Notion, open the table, click Share, then Copy link.";
-  return null;
-}
-
 // --- Accounts
 
 export const PASSWORD_MIN = 8;

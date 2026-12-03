@@ -11,7 +11,7 @@ export function DeleteButton({ id, label }: { id: number; label: string }) {
   async function ask() {
     const ok = await confirm({
       title: "Delete this expense?",
-      message: `"${label}" will be removed for good. This can't be undone.`,
+      message: `"${label}" will be removed for good. This can't be undone. If it's in your Notion table, that row moves to Notion's Trash too.`,
       confirmLabel: "Delete",
       danger: true,
     });

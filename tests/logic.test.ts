@@ -6,7 +6,7 @@ import { escapeLike, parseFilters } from "../lib/filters";
 import { formatINR, parseRupees, paiseToInput } from "../lib/money";
 import { hashPassword, verifyPassword } from "../lib/password";
 import { createSessionToken, isConfigured, SESSION_SECONDS, verifySessionToken } from "../lib/session";
-import { amountProblem, budgetProblem, checkAccountForm, notionLinkProblem, validateExpense } from "../lib/validation";
+import { amountProblem, budgetProblem, checkAccountForm, validateExpense } from "../lib/validation";
 
 describe("money", () => {
   it("converts rupees to paise exactly", () => {
@@ -63,11 +63,6 @@ describe("validation", () => {
     expect(amountProblem("1,250.50")).toBeNull();
     expect(budgetProblem("")).toBeNull();
     expect(budgetProblem("-5")).toMatch(/numbers only/);
-  });
-  it("checks the Notion link", () => {
-    expect(notionLinkProblem("", false)).toMatch(/paste/);
-    expect(notionLinkProblem("hello", false)).toMatch(/Copy link/);
-    expect(notionLinkProblem("https://www.notion.so/x", true)).toBeNull();
   });
 });
 
@@ -160,79 +155,112 @@ describe("categorizer", () => {
   });
 });
 
-import { buildReport } from "../lib/report";
+import { fromNotionRow, pageKey, planSync, TABLE_SCHEMA, toNotionRow, type LocalExpense, type NotionRow } from "../lib/notion-sync-plan";
 
-describe("notion report", () => {
-  it("summarises totals, categories and budgets, and escapes descriptions", () => {
-    const md = buildReport({
-      monthName: "December 2026",
-      total: 150000,
-      count: 3,
-      previousTotal: 100000,
-      categories: [
-        { category: "Food", totalPaise: 100000, count: 2 },
-        { category: "Bills", totalPaise: 50000, count: 1 },
-      ],
-      budgets: [{ category: "Food", limit: 80000, spent: 100000 }],
-      biggest: { description: "# [dinner](x)", amountPaise: 90000, spentOn: "2026-12-02" },
-    });
-    expect(md).toContain("50% more than last month");
-    expect(md).toContain("- Food:");
-    expect(md).toContain("67%");
-    expect(md).toContain("over by");
-    expect(md).toContain("\\# \\[dinner\\](x)");
+describe("notion table rows", () => {
+  it("writes and reads an expense the same way", () => {
+    const tea = { amountPaise: 2050, description: "Chai", category: "Food" as const, spentOn: "2026-12-02" };
+    expect(toNotionRow(tea)).toEqual({ Description: "Chai", Amount: 20.5, "date:Date:start": "2026-12-02", "date:Date:is_datetime": 0, Category: "Food" });
+    expect(fromNotionRow(toNotionRow(tea))).toEqual(tea);
+  });
+
+  it("refuses half-filled rows and tidies the rest", () => {
+    const row = { Description: " Chai ", Amount: 20.5, "date:Date:start": "2026-12-02T10:00:00.000+05:30", Category: "food" };
+    expect(fromNotionRow(row)).toEqual({ amountPaise: 2050, description: "Chai", category: "Food", spentOn: "2026-12-02" });
+    expect(fromNotionRow({ ...row, Category: "Gifts" })?.category).toBe("Other");
+    expect(fromNotionRow({ ...row, Category: undefined })?.category).toBe("Other");
+    expect(fromNotionRow({ ...row, Description: "" })).toBeNull();
+    expect(fromNotionRow({ ...row, Amount: null })).toBeNull();
+    expect(fromNotionRow({ ...row, Amount: -5 })).toBeNull();
+    expect(fromNotionRow({ ...row, Amount: "20" })).toBeNull();
+    expect(fromNotionRow({ ...row, "date:Date:start": null })).toBeNull();
+  });
+
+  it("reads page ids from ids and links", () => {
+    expect(pageKey("42bec216-d43b-8188-bde7-d90a126c83a5")).toBe("42bec216d43b8188bde7d90a126c83a5");
+    expect(pageKey("https://app.notion.com/p/42bec216d43b8188bde7d90a126c83a5?pvs=204")).toBe("42bec216d43b8188bde7d90a126c83a5");
+    expect(pageKey("nothing here")).toBeNull();
+  });
+
+  it("has a column for every category", () => {
+    expect(TABLE_SCHEMA).toContain("'Entertainment':");
+    expect(TABLE_SCHEMA).toContain('"Last edited" LAST_EDITED_TIME');
   });
 });
 
-import { chooseColumns, parseNotionLink, readTable, rowToExpense } from "../lib/notion-import-map";
-import { reportRow } from "../lib/report";
+describe("keeping paisa and Notion in step", () => {
+  const value = { amountPaise: 1000, description: "Tea", category: "Food" as const, spentOn: "2026-12-01" };
+  const T1 = "2026-12-01T10:00:00.000Z";
+  const T2 = "2026-12-01T11:00:00.000Z";
+  const T3 = "2026-12-01T12:00:00.000Z";
+  const local = (over: Partial<LocalExpense> = {}): LocalExpense => ({
+    ...value,
+    id: 1,
+    notionPage: "p1",
+    notionSeenAt: T1,
+    pending: false,
+    updatedAt: T1,
+    ...over,
+  });
+  const row = (over: Partial<NotionRow> = {}): NotionRow => ({ page: "p1", lastEdited: T1, value, ...over });
+  const none = new Set<string>();
 
-describe("notion import", () => {
-  const fetched = {
-    text: '<data-source url="{{collection://42bec216-d43b-813a-a668-000b38efc544}}">\n<data-source-state>\n{"name":"Spends","schema":{"Item":{"name":"Item","type":"title"},"Price":{"name":"Price","type":"number"},"Paid on":{"name":"Paid on","type":"date"},"Category":{"name":"Category","type":"select"},"Notes":{"name":"Notes","type":"text"}}}\n</data-source-state>',
-  };
-
-  it("reads the table and picks the right columns", () => {
-    const table = readTable(fetched);
-    expect(table?.dataSource).toBe("collection://42bec216-d43b-813a-a668-000b38efc544");
-    expect(chooseColumns(table!.columns)).toEqual({ description: "Item", amount: "Price", date: "Paid on", category: "Category" });
-    expect(chooseColumns([{ name: "Item", type: "title" }])).toBeNull();
+  it("adds new Notion rows, and counts half-filled ones as left out", () => {
+    const plan = planSync([row({ page: "new" }), row({ page: "half", value: null })], [], none);
+    expect(plan.insert).toEqual([{ value, page: "new", seenAt: T1 }]);
+    expect(plan.skipped).toBe(1);
   });
 
-  it("turns rows into expenses and refuses incomplete ones", () => {
-    const columns = { description: "Item", amount: "Price", date: "Paid on", category: "Category" };
-    expect(rowToExpense({ Item: " Chai ", Price: 20.5, "date:Paid on:start": "2026-12-02", Category: "food" }, columns)).toEqual({
-      ok: true,
-      value: { description: "Chai", amountPaise: 2050, spentOn: "2026-12-02", category: "Food" },
-    });
-    expect(rowToExpense({ Item: "Gift", Price: 100, "date:Paid on:start": "2026-12-02", Category: "Gifts" }, columns)).toMatchObject({
-      value: { category: "Other" },
-    });
-    expect(rowToExpense({ Item: "No price", "date:Paid on:start": "2026-12-02" }, columns)).toEqual({ ok: false });
-    expect(rowToExpense({ Item: "No date", Price: 5 }, columns)).toEqual({ ok: false });
-    expect(rowToExpense({ Item: "Negative", Price: -5, "date:Paid on:start": "2026-12-02" }, columns)).toEqual({ ok: false });
+  it("adds paisa expenses that aren't in Notion yet", () => {
+    const fresh = local({ notionPage: null, notionSeenAt: null, pending: true });
+    expect(planSync([], [fresh], none).pushCreate).toEqual([fresh]);
   });
 
-  it("accepts only Notion links", () => {
-    expect(parseNotionLink("https://www.notion.so/team/Spends-42bec216d43b812b92b7c3acf0f19073")).toContain("notion.so");
-    expect(parseNotionLink("42bec216d43b812b92b7c3acf0f19073")).toBe("42bec216d43b812b92b7c3acf0f19073");
-    expect(parseNotionLink("https://evil.example.com/notion.so")).toBeNull();
-    expect(parseNotionLink("http://www.notion.so/x")).toBeNull();
+  it("does nothing when nothing changed", () => {
+    const plan = planSync([row()], [local()], none);
+    expect([plan.insert, plan.updateLocal, plan.deleteLocal, plan.pushUpdate, plan.markSeen].flat()).toEqual([]);
   });
 
-  it("builds the reports table row", () => {
-    const row = reportRow(
-      {
-        monthName: "December 2026",
-        total: 150050,
-        count: 3,
-        previousTotal: 0,
-        categories: [{ category: "Food", totalPaise: 150050, count: 3 }],
-        budgets: [{ category: "Food", limit: 100000, spent: 150050 }],
-      },
-      "2026-12",
-    );
-    expect(row).toMatchObject({ Month: "December 2026", Total: 1500.5, Expenses: 3, "Top category": "Food", "Over budget": "__YES__", "date:Month start:start": "2026-12-01" });
+  it("takes an edit made in Notion", () => {
+    const edited = { ...value, amountPaise: 2000 };
+    expect(planSync([row({ lastEdited: T2, value: edited })], [local()], none).updateLocal).toEqual([{ id: 1, value: edited, seenAt: T2 }]);
+  });
+
+  it("writes an edit made in paisa", () => {
+    const mine = local({ pending: true, updatedAt: T2, amountPaise: 3000 });
+    expect(planSync([row()], [mine], none).pushUpdate).toEqual([mine]);
+  });
+
+  it("lets the later edit win when both sides changed", () => {
+    const notionLater = planSync([row({ lastEdited: T3, value: { ...value, amountPaise: 2000 } })], [local({ pending: true, updatedAt: T2, amountPaise: 3000 })], none);
+    expect(notionLater.updateLocal).toHaveLength(1);
+    expect(notionLater.pushUpdate).toEqual([]);
+    const paisaLater = planSync([row({ lastEdited: T2, value: { ...value, amountPaise: 2000 } })], [local({ pending: true, updatedAt: T3, amountPaise: 3000 })], none);
+    expect(paisaLater.pushUpdate).toHaveLength(1);
+    expect(paisaLater.updateLocal).toEqual([]);
+  });
+
+  it("only remembers the time when Notion's row still matches (for example after paisa wrote it)", () => {
+    const plan = planSync([row({ lastEdited: T2 })], [local({ notionSeenAt: null, pending: true })], none);
+    expect(plan.markSeen).toEqual([{ id: 1, seenAt: T2 }]);
+    expect(plan.updateLocal).toEqual([]);
+    expect(plan.pushUpdate).toEqual([]);
+  });
+
+  it("removes an expense whose Notion row was deleted", () => {
+    expect(planSync([], [local()], none).deleteLocal).toEqual([1]);
+  });
+
+  it("keeps expenses when most rows vanish at once (the table was probably deleted)", () => {
+    const many = [1, 2, 3, 4, 5].map((id) => local({ id, notionPage: `p${id}` }));
+    const plan = planSync([], many, none);
+    expect(plan.deleteLocal).toEqual([]);
+    expect(plan.unlink).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("ignores rows that paisa is moving to Notion's Trash", () => {
+    const plan = planSync([row({ page: "gone" })], [], new Set(["gone"]));
+    expect(plan.insert).toEqual([]);
   });
 });
 

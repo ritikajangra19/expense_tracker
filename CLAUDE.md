@@ -8,7 +8,7 @@ Expense tracker in Indian rupees with email-and-password accounts; each person s
 - Next.js 16 App Router (Turbopack), React 19, TypeScript, Tailwind CSS 4. `proxy.ts` replaces middleware.
 - Neon Postgres via `@neondatabase/serverless` (`lib/db.ts`). `LOCAL_DB=1` uses PGlite in `.pglite/` (dev only).
 - Category suggestions: Hugging Face model in a browser Web Worker (`lib/categorizer.worker.ts`). No paid AI APIs.
-- Notion: the app is an MCP client of Notion's hosted MCP server (`lib/notion.ts`, `@modelcontextprotocol/sdk`).
+- Notion: the app is an MCP client of Notion's hosted MCP server (`lib/notion.ts`, `@modelcontextprotocol/sdk`). Each person's expenses stay in step both ways with their "paisa. expenses" Notion table (`lib/notion-sync*.ts`; read the `notion-mcp` skill first).
 - Money is integer paise everywhere (`lib/money.ts`). Dates use Asia/Kolkata (`lib/dates.ts`).
 
 ## Commands

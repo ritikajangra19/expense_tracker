@@ -49,18 +49,25 @@ export async function createExpense(userId: number, e: ExpenseInput) {
   );
 }
 
-/** Returns false when this person has no expense with this id. */
+/** Returns false when this person has no expense with this id. The change is then written to Notion. */
 export async function updateExpense(userId: number, id: number, e: ExpenseInput) {
   const rows = await query(
-    `UPDATE expenses SET amount_paise = $1, description = $2, category = $3, spent_on = $4
+    `UPDATE expenses SET amount_paise = $1, description = $2, category = $3, spent_on = $4,
+       updated_at = now(), notion_pending = true
      WHERE id = $5 AND user_id = $6 RETURNING id`,
     [e.amountPaise, e.description, e.category, e.spentOn, id, userId],
   );
   return rows.length > 0;
 }
 
+/** Deletes the expense. If it has a Notion row, that row is noted to be moved to Notion's Trash. */
 export async function deleteExpense(userId: number, id: number) {
-  await query(`DELETE FROM expenses WHERE id = $1 AND user_id = $2`, [id, userId]);
+  await query(
+    `WITH gone AS (DELETE FROM expenses WHERE id = $1 AND user_id = $2 RETURNING notion_page)
+     INSERT INTO notion_trash (user_id, page_id)
+     SELECT $2, notion_page FROM gone WHERE notion_page IS NOT NULL ON CONFLICT DO NOTHING`,
+    [id, userId],
+  );
 }
 
 export async function categoryTotals(userId: number, month: string) {

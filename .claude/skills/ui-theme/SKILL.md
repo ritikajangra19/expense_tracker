@@ -71,7 +71,7 @@ Never use the browser's own pickers; they don't match the theme.
 ## Checking what people type
 Never let the browser show its own "Please fill out this field" bubbles.
 - Every `<form>` gets `noValidate`. Don't use `required`, `min`, `max`, `pattern` or `type="email|url|number"` to check input.
-- Write each check once in `lib/validation.ts` as a function that returns a friendly message or `null` (like `amountProblem`, `descriptionProblem`, `notionLinkProblem`). The form calls it before sending, and the server action calls the same function and returns `{ fieldErrors: { fieldName: message } }`.
+- Write each check once in `lib/validation.ts` as a function that returns a friendly message or `null` (like `amountProblem`, `descriptionProblem`, `emailProblem`). The form calls it before sending, and the server action calls the same function and returns `{ fieldErrors: { fieldName: message } }`.
 - Show the message under its field with `<FieldError id=... message=... />` (`components/FieldError.tsx`). Give the input `aria-invalid` and `aria-describedby` pointing at that id; the field border turns red by itself. `DatePicker` and `Select` take an `error` prop instead.
 - Check on submit, show every problem at once, and move focus to the first one with `focusFirstInvalid(form)`. After that first try, re-check as the person types, so a message disappears as soon as it's fixed. Don't nag before the first submit.
 - Messages say what to do, with an example: "Use numbers only, like 250 or 250.50." Not "Invalid input".

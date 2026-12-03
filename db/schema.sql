@@ -44,10 +44,29 @@ CREATE TABLE IF NOT EXISTS notion_auth (
   updated_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Notion rows already brought in as expenses, so "Bring in from Notion" never adds one twice.
--- The row stays here even if the expense is deleted later, so it isn't brought back.
-CREATE TABLE IF NOT EXISTS notion_imports (
-  notion_row  text PRIMARY KEY,
-  expense_id  integer,
-  imported_at timestamptz NOT NULL DEFAULT now()
+-- Keeping each person's expenses in step with their "paisa. expenses" table in Notion (lib/notion-sync.ts).
+-- notion_page is the Notion row (32-letter page id) for this expense, empty until it's added there.
+-- notion_seen_at is the row's "Last edited" time when paisa last matched it, so later edits in Notion stand out.
+-- notion_pending is true while a change made in paisa still has to be written to Notion.
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS notion_page text;
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS notion_seen_at timestamptz;
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS notion_pending boolean NOT NULL DEFAULT true;
+CREATE UNIQUE INDEX IF NOT EXISTS expenses_user_notion_page_idx ON expenses (user_id, notion_page);
+
+-- Notion rows to move to Notion's Trash because the expense was deleted in paisa.
+-- Until that's done they're also ignored when reading Notion, so they don't come back.
+CREATE TABLE IF NOT EXISTS notion_trash (
+  user_id integer NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+  page_id text    NOT NULL,
+  PRIMARY KEY (user_id, page_id)
+);
+
+-- One row per person: which Notion table the links above belong to, when it was last checked,
+-- and a short lock so two updates for the same person never run at once.
+CREATE TABLE IF NOT EXISTS notion_sync (
+  user_id      integer PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+  table_ds     text,
+  synced_at    timestamptz,
+  locked_until timestamptz
 );

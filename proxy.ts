@@ -8,6 +8,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // login and signup are open to everyone. api/cron checks its own secret instead of the login cookie.
-  matcher: ["/((?!login|signup|api/cron|_next/static|_next/image|favicon.ico).*)"],
+  // login and signup are open to everyone.
+  matcher: ["/((?!login|signup|_next/static|_next/image|favicon.ico).*)"],
 };

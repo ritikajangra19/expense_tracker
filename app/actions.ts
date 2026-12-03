@@ -3,15 +3,13 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { requireAuth } from "@/lib/auth";
 import { CATEGORIES, type Category } from "@/lib/categories";
-import { isValidMonth } from "@/lib/dates";
 import { createExpense, deleteExpense, saveBudgets, updateExpense } from "@/lib/expenses";
 import { AMOUNT_STYLES, parseRupees, type AmountStyle } from "@/lib/money";
-import { disconnectNotion, NotionProblem, notionSettings, startNotionSignIn } from "@/lib/notion";
-import { importFromNotion as importRows } from "@/lib/notion-import";
-import { parseNotionLink } from "@/lib/notion-import-map";
-import { saveMonthReport } from "@/lib/notion-reports";
+import { disconnectNotion, NotionProblem, startNotionSignIn } from "@/lib/notion";
+import { syncNotion, type SyncResult } from "@/lib/notion-sync";
 import { notionScope } from "@/lib/origin";
 import { AMOUNT_COOKIE } from "@/lib/prefs";
 import { createSessionToken, isConfigured, SESSION_COOKIE, SESSION_SECONDS } from "@/lib/session";
@@ -90,6 +88,7 @@ export async function saveExpense(form: FormData): Promise<ActionResult> {
       return { error: "This expense no longer exists." };
     }
   }
+  await writeToNotionSoon(user);
   revalidatePath("/", "layout");
   return {};
 }
@@ -113,7 +112,10 @@ export async function saveBudgetLimits(form: FormData): Promise<ActionResult> {
 export async function removeExpense(form: FormData) {
   const user = await requireAuth();
   const id = parseId(form.get("id"));
-  if (id !== null) await deleteExpense(user.id, id);
+  if (id !== null) {
+    await deleteExpense(user.id, id);
+    await writeToNotionSoon(user);
+  }
   revalidatePath("/", "layout");
 }
 
@@ -137,51 +139,41 @@ export async function disconnectNotionAction() {
   revalidatePath("/", "layout");
 }
 
-export type NotionSaveResult = { error?: string; saved?: boolean; updated?: boolean; url?: string; tableUrl?: string };
+export type NotionSyncResult = SyncResult & { error?: string; reconnect?: boolean };
 
-// Turns a Notion problem into a message for the screen; a lost connection refreshes the card.
-function notionError(error: unknown) {
-  if (error instanceof NotionProblem) {
-    if (error.reconnect) revalidatePath("/", "layout");
-    return error.message;
-  }
-  console.error("Notion action failed", error);
-  return "Something went wrong. Please try again.";
-}
-
-/** Saves the month as a row in the Notion reports table, updating it if it's already there. */
-export async function saveMonthToNotion(month: string): Promise<NotionSaveResult> {
+/**
+ * Brings Notion's changes into paisa and writes paisa's changes to Notion.
+ * `force` is for the "Update now" button; opening a page passes false, so Notion is
+ * checked at most every 2 minutes.
+ */
+export async function updateWithNotion(force: boolean): Promise<NotionSyncResult> {
   const user = await requireAuth();
-  if (!isValidMonth(month)) return { error: "Choose a valid month." };
   try {
-    const saved = await saveMonthReport(await notionScope(user), month);
-    return { saved: true, updated: saved.updated, url: saved.pageUrl, tableUrl: saved.tableUrl };
-  } catch (error) {
-    return { error: notionError(error) };
-  }
-}
-
-export type NotionImportResult = { error?: string; added?: number; alreadyIn?: number; skipped?: number; more?: boolean };
-
-/** Adds new rows from a Notion table as expenses. */
-export async function importFromNotion(form: FormData): Promise<NotionImportResult> {
-  const user = await requireAuth();
-  const link = parseNotionLink(String(form.get("link") ?? ""));
-  if (!link) return { error: "Paste the link of a Notion table (Share, then Copy link)." };
-  try {
-    const result = await importRows(await notionScope(user), link);
-    if (result.added) revalidatePath("/", "layout");
+    const result = await syncNotion(await notionScope(user), { force: Boolean(force) });
+    if (result.added || result.changed || result.removed) revalidatePath("/", "layout");
     return result;
   } catch (error) {
-    return { error: notionError(error) };
+    const empty = { ran: false, added: 0, changed: 0, removed: 0, skipped: 0 };
+    if (error instanceof NotionProblem) {
+      if (error.reconnect) revalidatePath("/", "layout");
+      return { ...empty, error: error.message, reconnect: error.reconnect };
+    }
+    console.error("Updating with Notion failed", error);
+    return { ...empty, error: "Couldn't update with Notion. Please try again in a moment." };
   }
 }
 
-/** Turns the automatic report on the 1st of each month on or off. */
-export async function setAutoMonthly(on: boolean) {
-  const user = await requireAuth();
-  await notionSettings.set(await notionScope(user), "auto", Boolean(on));
-  revalidatePath("/", "layout");
+/** After a change in paisa, writes it to Notion once the page has been sent back. */
+async function writeToNotionSoon(user: { id: number; email: string }) {
+  const scope = await notionScope(user);
+  after(async () => {
+    try {
+      await syncNotion(scope, { force: true });
+    } catch (error) {
+      // The change is kept as waiting and goes to Notion with the next update.
+      console.error("Writing a change to Notion failed", error);
+    }
+  });
 }
 
 // --- Settings

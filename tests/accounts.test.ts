@@ -11,6 +11,16 @@ import {
   saveBudgets,
   updateExpense,
 } from "../lib/expenses";
+import {
+  applyToPaisa,
+  beginSync,
+  clearTrash,
+  endSync,
+  linkExpense,
+  loadLocalExpenses,
+  loadTrash,
+  markPushed,
+} from "../lib/notion-sync-store";
 import { createUser, findUserByLogin } from "../lib/users";
 
 const tea = { amountPaise: 2000, description: "Tea", category: "Food" as const, spentOn: "2026-12-02" };
@@ -54,6 +64,58 @@ describe("each person only reaches their own data", () => {
     await saveBudgets(b.id, [{ category: "Food", amountPaise: 100000 }]);
     expect((await listBudgets(a.id)).get("Food")).toBe(500000);
     expect((await listBudgets(b.id)).get("Food")).toBe(100000);
+  });
+});
+
+describe("keeping expenses in step with Notion", () => {
+  it("never reaches another person's expenses or Notion rows", async () => {
+    const a = (await createUser(email(), "password five"))!;
+    const b = (await createUser(email(), "password six"))!;
+    await createExpense(a.id, tea);
+    const [aTea] = await loadLocalExpenses(a.id);
+    expect(aTea.pending).toBe(true);
+    await linkExpense(a.id, aTea.id, "aaaa", aTea.updatedAt);
+    expect(await loadLocalExpenses(b.id)).toEqual([]);
+
+    // B's update can't change, unlink or delete A's expense, even with its id.
+    const otherValue = { ...tea, description: "Hacked" };
+    await applyToPaisa(b.id, {
+      insert: [], markSeen: [], pushCreate: [], pushUpdate: [], skipped: 0,
+      updateLocal: [{ id: aTea.id, value: otherValue, seenAt: "2026-12-03T00:00:00Z" }],
+      unlink: [aTea.id],
+      deleteLocal: [aTea.id],
+    });
+    await markPushed(b.id, aTea.id, aTea.updatedAt);
+    await linkExpense(b.id, aTea.id, "bbbb", aTea.updatedAt);
+    const [still] = await loadLocalExpenses(a.id);
+    expect(still).toMatchObject({ description: "Tea", notionPage: "aaaa", pending: false });
+
+    // B deleting A's expense neither deletes it nor queues A's Notion row for Trash.
+    await deleteExpense(b.id, aTea.id);
+    expect(await loadTrash(b.id)).toEqual([]);
+    expect(await loadTrash(a.id)).toEqual([]);
+    await deleteExpense(a.id, aTea.id);
+    expect(await loadTrash(a.id)).toEqual(["aaaa"]);
+    await clearTrash(b.id, ["aaaa"]);
+    expect(await loadTrash(a.id)).toEqual(["aaaa"]);
+
+    // Each person has their own update lock and timer.
+    expect(await beginSync(a.id, false)).not.toBeNull();
+    expect(await beginSync(a.id, true)).toBeNull();
+    expect(await beginSync(b.id, false)).not.toBeNull();
+    await endSync(a.id, "collection://a");
+    expect(await beginSync(a.id, false)).toBeNull();
+    expect(await beginSync(a.id, true)).toEqual({ tableDs: "collection://a" });
+  });
+
+  it("marks paisa's own edits to be written to Notion", async () => {
+    const a = (await createUser(email(), "password seven"))!;
+    await createExpense(a.id, tea);
+    const [mine] = await loadLocalExpenses(a.id);
+    await markPushed(a.id, mine.id, mine.updatedAt);
+    expect((await loadLocalExpenses(a.id))[0].pending).toBe(false);
+    await updateExpense(a.id, mine.id, { ...tea, amountPaise: 2500 });
+    expect((await loadLocalExpenses(a.id))[0]).toMatchObject({ pending: true, amountPaise: 2500 });
   });
 });
 
