@@ -16,7 +16,7 @@ export function MonthSwitcher({ month }: { month: string }) {
       label="Month"
       hideLabel
       defaultValue={month}
-      className="w-56"
+      className="min-w-0 flex-1 sm:w-56 sm:flex-none"
       onChange={(next) => next && router.push(`/?month=${next}`)}
     />
   );

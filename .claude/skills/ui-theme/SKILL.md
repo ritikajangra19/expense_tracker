@@ -88,6 +88,16 @@ Never let the browser show its own "Please fill out this field" bubbles.
 - Even spacing: `gap-8` between sections, `gap-4` or `gap-5` inside cards and grids. No one-off margins.
 - A new page needs a matching `loading.tsx` using `components/Skeleton.tsx`, and a link in `components/NavLinks.tsx` if it is a main page.
 
+## Every screen size
+Design for phones first, then widen. The app must work from 320px (small phones) to wide desktops, with nothing sticking out sideways.
+- Breakpoints: phones by default, `min-[480px]:` for large phones, `sm:` (640px), `md:` (768px, tablets: the menu sits beside the logo from here), `lg:` (1024px).
+- Grids start at one or two columns and add columns at wider sizes (`grid-cols-1 min-[480px]:grid-cols-2 lg:grid-cols-4`). Never a fixed multi-column grid without a phone layout.
+- Big numbers and names in narrow boxes: add `min-w-0` on the box and `[overflow-wrap:anywhere]` on the text, and check a long value such as "Entertainment" or "₹1,25,000.00" at 320px.
+- Rows with a picker between buttons (like the dashboard month row) don't wrap: the picker gets `min-w-0 flex-1` on phones and the buttons `shrink-0`.
+- Pop-ups never assume width: cap them with `w-[min(18.5rem,calc(100vw-3.5rem))]` or similar, and check them inside the Edit window at 320px.
+- Tap targets on phones are at least about 36px tall.
+- Check at 320, 375, 768, 1024 and 1440px. A quick test: `document.documentElement.scrollWidth` must equal the window width on every page.
+
 ## Numbers and dates
 - Money: `formatINR(paise, amounts)`, where `amounts` comes from `getAmountStyle()` (`lib/prefs.ts`) on the server and is passed to client components as `amountStyle`. Notion summaries and CSV always use the full style.
 - Months: `monthLabel("2026-12")` gives "December 2026". Use it everywhere there is room. `monthShortLabel` is only for chart axes. Never show "Dec 26": it reads like a date.
@@ -99,4 +109,4 @@ Never let the browser show its own "Please fill out this field" bubbles.
 - Sentence case. Buttons start with a verb: "Save December 2026 summary", "Add expenses".
 
 ## Before saying it's done
-Look at the change in the browser pane in both themes and at mobile width (375px). Check that rows and buttons line up and that nothing is underlined. Then follow the `ship-check` skill.
+Look at the change in the browser pane in both themes and at 320px, 375px, 768px and desktop width (see "Every screen size"). Check that rows and buttons line up and that nothing is underlined. Then follow the `ship-check` skill.

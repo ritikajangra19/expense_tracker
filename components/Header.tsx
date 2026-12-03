@@ -9,7 +9,7 @@ export function Header() {
       <Link href="/" className="font-display text-2xl font-bold tracking-tight">
         paisa<span className="text-link">.</span>
       </Link>
-      <div className="order-last w-full sm:order-none sm:w-auto">
+      <div className="order-last w-full md:order-none md:w-auto">
         <NavLinks />
       </div>
       <div className="flex items-center gap-2">

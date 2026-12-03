@@ -58,12 +58,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
         <Header />
 
         <section className="flex flex-col gap-6 py-4">
-          <div className="rise flex flex-wrap items-center gap-2" style={{ "--d": "0ms" } as React.CSSProperties}>
-            <Link href={{ pathname: "/", query: { month: addMonths(month, -1) } }} className="button-ghost" aria-label="Previous month">
+          <div className="rise flex items-center gap-2" style={{ "--d": "0ms" } as React.CSSProperties}>
+            <Link href={{ pathname: "/", query: { month: addMonths(month, -1) } }} className="button-ghost shrink-0" aria-label="Previous month">
               ←
             </Link>
             <MonthSwitcher month={month} />
-            <Link href={{ pathname: "/", query: { month: addMonths(month, 1) } }} className="button-ghost" aria-label="Next month">
+            <Link href={{ pathname: "/", query: { month: addMonths(month, 1) } }} className="button-ghost shrink-0" aria-label="Next month">
               →
             </Link>
           </div>
@@ -88,12 +88,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
           </div>
         </section>
 
-        <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <section className="grid grid-cols-1 gap-4 min-[480px]:grid-cols-2 lg:grid-cols-4">
           {stats.map((s, i) => (
             <Reveal key={s.label} delay={i * 80}>
-              <div className="card h-full">
+              <div className="card h-full min-w-0">
                 <p className="eyebrow">{s.label}</p>
-                <p className="mt-2 font-display text-2xl font-bold tabular-nums">{s.value}</p>
+                <p className="mt-2 font-display text-2xl font-bold tabular-nums [overflow-wrap:anywhere]">{s.value}</p>
                 {s.note && <p className="mt-1 truncate text-sm text-muted">{s.note}</p>}
               </div>
             </Reveal>

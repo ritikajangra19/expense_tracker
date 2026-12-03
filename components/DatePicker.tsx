@@ -117,7 +117,7 @@ export function DatePicker({ mode, label, hideLabel, name, value, defaultValue =
       <FieldError id={`${id}-error`} message={error} />
 
       {open && (
-        <div role="dialog" aria-label={`Choose ${mode === "day" ? "a date" : "a month"}`} className="popover absolute left-0 top-full mt-2 w-[18.5rem]">
+        <div role="dialog" aria-label={`Choose ${mode === "day" ? "a date" : "a month"}`} className="popover absolute left-0 top-full mt-2 w-[min(18.5rem,calc(100vw-3.5rem))]">
           <div className="flex gap-2">
             <button type="button" className={tab(view === "year")} onClick={() => setView("year")}>
               {year}
