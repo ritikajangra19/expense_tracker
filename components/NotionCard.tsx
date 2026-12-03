@@ -36,8 +36,8 @@ export function NotionCard({ connected, month, monthName, notice }: {
       </div>
       <p className="text-muted">
         {connected
-          ? `Save a summary of ${monthName} (totals, categories and budgets) as a private page in your Notion.`
-          : "Connect your Notion to save monthly reports there. The app uses Notion's own MCP server; you choose what it may access on Notion's page."}
+          ? `Save a summary of ${monthName} to your Notion: total spent, categories and budgets.`
+          : "Connect your Notion account to keep a copy of each month's summary there. You choose which pages the app can use."}
       </p>
       {shown && !result && (
         <p role="status" className={`text-sm ${shown.bad ? "text-danger" : "text-muted"}`}>{shown.text}</p>
@@ -52,7 +52,7 @@ export function NotionCard({ connected, month, monthName, notice }: {
             {result?.saved && (
               result.url ? (
                 <>Saved. <a href={result.url} target="_blank" rel="noreferrer" className="font-semibold text-link underline">Open in Notion</a></>
-              ) : "Saved to your Notion (under Private)."
+              ) : "Saved to your Notion. Find it under Private."
             )}
           </p>
         </div>

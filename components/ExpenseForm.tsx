@@ -19,17 +19,15 @@ export function ExpenseForm({ expense, today }: { expense?: Expense; today: stri
   const [chosen, setChosen] = useState<Category | undefined>(expense?.category);
   const suggestion = useCategorySuggestion(description, chosen === undefined);
   const category = chosen ?? suggestion.category ?? "Other";
-  // Saving while a suggestion is on its way would store "Other" by mistake.
-  const waiting = chosen === undefined && suggestion.status === "loading";
 
   const hint =
     chosen !== undefined
       ? ""
       : {
-          idle: "Type a description to get a suggestion.",
-          loading: "Suggesting... (the first time downloads a small model). Or choose a category.",
-          ready: "Suggested automatically. You can change it.",
-          failed: "Suggestion unavailable. Choose a category.",
+          idle: "Start typing and we'll pick a category for you.",
+          loading: "Picking a category...",
+          ready: "Picked for you. Change it if it's not right.",
+          failed: "Please choose a category.",
         }[suggestion.status];
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -82,7 +80,7 @@ export function ExpenseForm({ expense, today }: { expense?: Expense; today: stri
         <p role="alert" className="text-sm text-danger sm:col-span-2">{error}</p>
       )}
       <div className="flex items-center gap-3 sm:col-span-2">
-        <button className="button-primary" disabled={pending || waiting}>
+        <button className="button-primary" disabled={pending}>
           {pending ? "Saving..." : expense ? "Save changes" : "Add expense"}
         </button>
         {expense && (

@@ -28,10 +28,10 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --background: #2a1b12;
+  --background: #120d0a;
   --foreground: #f5e9d8;
-  /* Caramel-tinted cards with a caramel outline, so they stand out from the background. */
-  --card: #432c1d;
+  /* Near-black page; warm dark cards with a caramel outline stand out from it. */
+  --card: #231a13;
   --card-edge: rgba(224, 160, 106, 0.4);
   --soft: rgba(245, 233, 216, 0.08);
   --border: rgba(245, 233, 216, 0.18);

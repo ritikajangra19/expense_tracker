@@ -173,15 +173,18 @@ export async function createNotionPage(origin: string, title: string, markdown: 
     const text = Array.isArray(result.content)
       ? result.content.map((c) => (c.type === "text" ? c.text : "")).join("\n")
       : "";
-    if (result.isError) return { ok: false, error: `Notion said: ${text.slice(0, 300) || "unknown error"}` };
+    if (result.isError) {
+      console.error("Notion refused the page", text.slice(0, 500));
+      return { ok: false, error: "Notion couldn't save the report. Please try again." };
+    }
     return { ok: true, url: pageUrl(text) };
   } catch (error) {
     if (error instanceof UnauthorizedError) {
       await disconnectNotion(origin);
-      return { ok: false, error: "Notion sign-in has expired. Connect Notion again.", reconnect: true };
+      return { ok: false, error: "Your Notion connection has ended. Please connect Notion again.", reconnect: true };
     }
     console.error("Saving to Notion failed", error);
-    return { ok: false, error: "Could not reach Notion. Try again in a moment." };
+    return { ok: false, error: "Couldn't reach Notion. Please try again in a moment." };
   } finally {
     await client.close().catch(() => {});
   }

@@ -27,7 +27,8 @@ export type ActionResult = { error?: string };
 
 export async function login(_previous: ActionResult, form: FormData): Promise<ActionResult> {
   if (!isConfigured()) {
-    return { error: "Login is not set up. Set APP_PASSWORD (8+ characters) and SESSION_SECRET (32+ characters)." };
+    console.error("Login is off: set APP_PASSWORD (8+ characters) and SESSION_SECRET (32+ characters).");
+    return { error: "Login isn't available right now. Please try again later." };
   }
   if (!checkPassword(String(form.get("password") ?? ""))) {
     // Slows down repeated guessing.
