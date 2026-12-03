@@ -130,7 +130,8 @@ export function ToastOnLoad({ text, param }: { text: string; param?: string }) {
     if (param) {
       const url = new URL(window.location.href);
       url.searchParams.delete(param);
-      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+      // `null` state, as in Next's docs, so the router picks up the new address.
+      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
     }
   }, [text, toast, param]);
   return null;

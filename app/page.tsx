@@ -6,6 +6,7 @@ import { Header } from "@/components/Header";
 import { MonthSwitcher } from "@/components/MonthSwitcher";
 import { NotionCard } from "@/components/NotionCard";
 import { Reveal } from "@/components/Reveal";
+import { Tour } from "@/components/Tour";
 import { requireAuth } from "@/lib/auth";
 import { categoryColor } from "@/lib/categories";
 import { addMonths, dateLabel, isValidMonth, monthLabel, monthShortLabel, todayIST } from "@/lib/dates";
@@ -56,11 +57,12 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
   return (
     <>
       {params.welcome === "1" && <ToastOnLoad text="Welcome to paisa. Your account is ready." param="welcome" />}
+      <Tour start={params.welcome === "1" || params.tour === "1"} />
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8">
         <Header />
 
         <section className="flex flex-col gap-6 py-4">
-          <div className="rise flex items-center gap-2" style={{ "--d": "0ms" } as React.CSSProperties}>
+          <div className="rise flex items-center gap-2" data-tour="month" style={{ "--d": "0ms" } as React.CSSProperties}>
             <Link href={{ pathname: "/", query: { month: addMonths(month, -1) } }} className="button-ghost shrink-0" aria-label="Previous month">
               ←
             </Link>
@@ -70,7 +72,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
             </Link>
           </div>
 
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col gap-2" data-tour="total">
             <p className="eyebrow rise" style={{ "--d": "80ms" } as React.CSSProperties}>
               Spent in {monthLabel(month)}
             </p>
@@ -213,9 +215,11 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
           </section>
         </Reveal>
 
-        <Reveal>
-          <NotionCard {...notion} notice={notice} />
-        </Reveal>
+        <div data-tour="notion">
+          <Reveal>
+            <NotionCard {...notion} notice={notice} />
+          </Reveal>
+        </div>
       </main>
     </>
   );

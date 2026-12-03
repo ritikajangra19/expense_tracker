@@ -461,6 +461,42 @@ input[type="radio"]:focus-visible {
   }
 }
 
+/* ---------- Guided tour (components/Tour.tsx) ---------- */
+/* Below the toasts (60), above everything else on the page. */
+.tour-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+}
+/* The dimmed page: a plain layer when no part is pointed at, otherwise a hole cut around that part. */
+.tour-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.55);
+}
+.tour-spot {
+  position: fixed;
+  border-radius: 1rem;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.55);
+  transition:
+    top 0.3s ease,
+    left 0.3s ease,
+    width 0.3s ease,
+    height 0.3s ease;
+}
+.tour-card {
+  position: fixed;
+  width: min(22rem, calc(100vw - 2rem));
+  border-radius: 1.25rem;
+  border: 1px solid var(--card-edge);
+  background: var(--card);
+  color: var(--foreground);
+  box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.5);
+  animation: rise 0.25s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
 /* ---------- Motion ---------- */
 @keyframes grow {
   from {
@@ -527,8 +563,12 @@ input[type="radio"]:focus-visible {
   .rise,
   .modal[open],
   .toast,
+  .tour-card,
   .field-error {
     animation: none;
+  }
+  .tour-spot {
+    transition: none;
   }
   .js .reveal {
     opacity: 1;
