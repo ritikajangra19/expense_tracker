@@ -4,8 +4,9 @@ import { csvCell, expensesToCsv } from "../lib/csv";
 import { addMonths, isValidDate, todayIST } from "../lib/dates";
 import { escapeLike, parseFilters } from "../lib/filters";
 import { formatINR, parseRupees, paiseToInput } from "../lib/money";
-import { checkPassword, createSessionToken, SESSION_SECONDS, verifySessionToken } from "../lib/session";
-import { amountProblem, budgetProblem, notionLinkProblem, validateExpense } from "../lib/validation";
+import { hashPassword, verifyPassword } from "../lib/password";
+import { createSessionToken, isConfigured, SESSION_SECONDS, verifySessionToken } from "../lib/session";
+import { amountProblem, budgetProblem, checkAccountForm, notionLinkProblem, validateExpense } from "../lib/validation";
 
 describe("money", () => {
   it("converts rupees to paise exactly", () => {
@@ -72,27 +73,49 @@ describe("validation", () => {
 
 describe("session", () => {
   afterEach(() => vi.unstubAllEnvs());
-  const setup = (password = "test-password") => {
-    vi.stubEnv("APP_PASSWORD", password);
-    vi.stubEnv("SESSION_SECRET", "x".repeat(32));
-  };
-  it("accepts only valid, unexpired tokens", () => {
+  const setup = (secret = "x".repeat(32)) => vi.stubEnv("SESSION_SECRET", secret);
+  it("names the signed-in person and expires", () => {
     setup();
-    const token = createSessionToken(0);
-    expect(verifySessionToken(token, 1000)).toBe(true);
-    expect(verifySessionToken(token, (SESSION_SECONDS + 1) * 1000)).toBe(false);
-    expect(verifySessionToken(`9${token}`, 1000)).toBe(false);
-    expect(verifySessionToken(undefined)).toBe(false);
+    const token = createSessionToken(7, 0);
+    expect(verifySessionToken(token, 1000)).toBe(7);
+    expect(verifySessionToken(token, (SESSION_SECONDS + 1) * 1000)).toBeNull();
+    expect(verifySessionToken(undefined)).toBeNull();
   });
-  it("logs out when the password changes", () => {
+  it("can't be changed to another person", () => {
     setup();
-    const token = createSessionToken(0);
-    setup("another-password");
-    expect(verifySessionToken(token, 1000)).toBe(false);
+    const [, expires, signature] = createSessionToken(7, 0).split(".");
+    expect(verifySessionToken(`8.${expires}.${signature}`, 1000)).toBeNull();
+    expect(verifySessionToken(`7.${Number(expires) + 999}.${signature}`, 1000)).toBeNull();
   });
-  it("fails closed without settings", () => {
-    vi.stubEnv("APP_PASSWORD", "");
-    expect(checkPassword("")).toBe(false);
+  it("logs everyone out when the secret changes, and fails closed without one", () => {
+    setup();
+    const token = createSessionToken(7, 0);
+    setup("y".repeat(32));
+    expect(verifySessionToken(token, 1000)).toBeNull();
+    setup("short");
+    expect(isConfigured()).toBe(false);
+    expect(verifySessionToken(token, 1000)).toBeNull();
+  });
+});
+
+describe("passwords", () => {
+  it("are stored as salted hashes and checked exactly", async () => {
+    const stored = await hashPassword("correct horse");
+    expect(stored).not.toContain("correct horse");
+    expect(stored).not.toBe(await hashPassword("correct horse"));
+    expect(await verifyPassword("correct horse", stored)).toBe(true);
+    expect(await verifyPassword("correct hors", stored)).toBe(false);
+    expect(await verifyPassword("anything", "not-a-hash")).toBe(false);
+  });
+});
+
+describe("account form checks", () => {
+  it("explain what's missing in plain words", () => {
+    expect(checkAccountForm("", "", true)).toEqual({ email: "Please enter your email.", password: "Please choose a password." });
+    expect(checkAccountForm("name@", "short", true).email).toMatch(/name@example.com/);
+    expect(checkAccountForm("a@b.co", "short", true).password).toMatch(/at least 8/);
+    expect(checkAccountForm("a@b.co", "short", false)).toEqual({});
+    expect(checkAccountForm(" A@B.co ", "long enough", true)).toEqual({});
   });
 });
 

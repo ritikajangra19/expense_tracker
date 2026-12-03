@@ -21,9 +21,9 @@ const CATEGORY_FILTER = [
 ];
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/expenses">) {
-  await requireAuth();
+  const user = await requireAuth();
   const filters = parseFilters(await searchParams);
-  const [expenses, amounts] = await Promise.all([listExpenses(filters), getAmountStyle()]);
+  const [expenses, amounts] = await Promise.all([listExpenses(user.id, filters), getAmountStyle()]);
   const total = expenses.reduce((sum, e) => sum + e.amountPaise, 0);
   const filtered = Boolean(filters.month || filters.category || filters.q);
   const today = todayIST();

@@ -1,15 +1,14 @@
 import type { NextRequest } from "next/server";
+import { currentUser } from "@/lib/auth";
 import { expensesToCsv } from "@/lib/csv";
 import { listExpenses } from "@/lib/expenses";
 import { parseFilters } from "@/lib/filters";
-import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 
 export async function GET(request: NextRequest) {
-  if (!verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)) {
-    return new Response("Please log in first.", { status: 401 });
-  }
+  const user = await currentUser();
+  if (!user) return new Response("Please log in first.", { status: 401 });
   const filters = parseFilters(Object.fromEntries(request.nextUrl.searchParams));
-  const rows = await listExpenses(filters);
+  const rows = await listExpenses(user.id, filters);
   return new Response(expensesToCsv(rows), {
     headers: {
       "content-type": "text/csv; charset=utf-8",

@@ -20,7 +20,8 @@ async function connect(): Promise<Query> {
   // Development without Neon: a small Postgres stored in the .pglite folder.
   const { PGlite } = await import("@electric-sql/pglite");
   const { readFile } = await import("node:fs/promises");
-  const db = new PGlite("./.pglite");
+  // PGLITE_DIR lets the tests use a throwaway in-memory database ("memory://").
+  const db = new PGlite(process.env.PGLITE_DIR || "./.pglite");
   await db.exec(await readFile("db/schema.sql", "utf8"));
   return async <T>(text: string, params: unknown[] = []) => (await db.query<T>(text, params)).rows;
 }

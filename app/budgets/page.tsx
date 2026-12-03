@@ -4,8 +4,8 @@ import { requireAuth } from "@/lib/auth";
 import { listBudgets } from "@/lib/expenses";
 
 export default async function BudgetsPage() {
-  await requireAuth();
-  const budgets = await listBudgets();
+  const user = await requireAuth();
+  const budgets = await listBudgets(user.id);
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-8 px-4 py-8">

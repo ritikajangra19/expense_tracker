@@ -119,13 +119,19 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
 }
 
 /** Shows one toast when a page opens, e.g. "You're logged out." after logging out. */
-export function ToastOnLoad({ text }: { text: string }) {
+/** Shows a toast once when the page opens. `param` is removed from the address so a refresh doesn't repeat it. */
+export function ToastOnLoad({ text, param }: { text: string; param?: string }) {
   const { toast } = useFeedback();
   const shown = useRef(false);
   useEffect(() => {
     if (shown.current) return;
     shown.current = true;
     toast(text);
-  }, [text, toast]);
+    if (param) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete(param);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    }
+  }, [text, toast, param]);
   return null;
 }

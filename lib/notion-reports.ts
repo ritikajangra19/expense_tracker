@@ -1,7 +1,7 @@
 import "server-only";
 import { CATEGORIES } from "./categories";
 import { loadMonthReport } from "./month-report";
-import { notionSettings, ToolError, withNotion, type NotionCall } from "./notion";
+import { notionSettings, ToolError, withNotion, type NotionCall, type NotionScope } from "./notion";
 import { buildReport, reportRow } from "./report";
 
 // Notion select colours for the "Top category" column.
@@ -15,7 +15,7 @@ type CreatedPages = { pages?: { id: string; url: string }[] };
 type Rows = { results?: Record<string, unknown>[] };
 type SavedRow = { table: string; page: string };
 
-async function createTable(origin: string, call: NotionCall): Promise<ReportsTable> {
+async function createTable(origin: NotionScope, call: NotionCall): Promise<ReportsTable> {
   const reply = await call<CreatedDatabase | string>("notion-create-database", { title: TABLE_TITLE, schema: TABLE_SCHEMA });
   const text = typeof reply === "string" ? reply : (reply.result ?? "");
   const dataSource = text.match(/collection:\/\/[0-9a-f-]+/)?.[0];
@@ -27,7 +27,7 @@ async function createTable(origin: string, call: NotionCall): Promise<ReportsTab
 }
 
 /** Finds the month's row: our saved id first, then by the Month column (if the saved id was lost). */
-async function findRow(origin: string, call: NotionCall, table: ReportsTable, month: string, monthName: string) {
+async function findRow(origin: NotionScope, call: NotionCall, table: ReportsTable, month: string, monthName: string) {
   // Saved ids belong to one table; ignore them if the table was replaced.
   const saved = await notionSettings.get<SavedRow>(origin, `report:${month}`);
   if (saved?.table === table.dataSource) return saved.page;
@@ -42,8 +42,8 @@ export type SavedReport = { pageUrl: string; tableUrl: string; updated: boolean 
  * Saves a month's report as a row in the "paisa. monthly reports" table in Notion.
  * Saving the same month again updates that row instead of adding another.
  */
-export async function saveMonthReport(origin: string, month: string): Promise<SavedReport> {
-  const report = await loadMonthReport(month);
+export async function saveMonthReport(origin: NotionScope, month: string): Promise<SavedReport> {
+  const report = await loadMonthReport(origin.userId, month);
   const properties = reportRow(report, month);
   const content = buildReport(report);
 

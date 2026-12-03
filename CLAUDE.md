@@ -2,7 +2,7 @@
 
 # paisa. — personal expense tracker
 
-Single-user expense tracker in Indian rupees. Live on Vercel; data in Neon Postgres.
+Expense tracker in Indian rupees with email-and-password accounts; each person sees only their own data. Live on Vercel; data in Neon Postgres.
 
 ## Stack
 - Next.js 16 App Router (Turbopack), React 19, TypeScript, Tailwind CSS 4. `proxy.ts` replaces middleware.
@@ -36,6 +36,6 @@ Single-user expense tracker in Indian rupees. Live on Vercel; data in Neon Postg
   - Check both themes and mobile width.
 - Edit source files with the Edit/Write tools. The dev server sometimes misses files changed by shell scripts (sed, python), which leaves the page stale.
 - Text the user sees must be plain and friendly: no technical words (MCP, model, database, env var, error codes). Log technical details with `console.error` instead.
-- Every page and server action calls `requireAuth()`. Secrets stay server-side.
+- Every page, route and server action calls `requireAuth()` (it returns the signed-in user) and passes `user.id` to every data function. Every query filters by `user_id`; add a test in `tests/accounts.test.ts` proving one person can't reach another's new data. Secrets stay server-side.
 - Ask before `git push` (each push redeploys the live site) and before deleting or overwriting data.
 - Before calling work done, follow the `ship-check` skill.

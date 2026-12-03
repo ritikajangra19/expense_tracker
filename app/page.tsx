@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CountUp } from "@/components/CountUp";
 import { DonutChart, TrendChart } from "@/components/Charts";
+import { ToastOnLoad } from "@/components/Feedback";
 import { Header } from "@/components/Header";
 import { MonthSwitcher } from "@/components/MonthSwitcher";
 import { NotionCard } from "@/components/NotionCard";
@@ -12,7 +13,7 @@ import { biggestExpense, categoryTotals, listBudgets, listExpenses, monthlyTotal
 import { formatINR } from "@/lib/money";
 import { getAmountStyle } from "@/lib/prefs";
 import { notionStatus } from "@/lib/notion";
-import { requestOrigin } from "@/lib/origin";
+import { notionScope } from "@/lib/origin";
 
 function daysCounted(month: string, today: string) {
   if (month === today.slice(0, 7)) return Number(today.slice(8, 10));
@@ -21,18 +22,18 @@ function daysCounted(month: string, today: string) {
 }
 
 export default async function Dashboard({ searchParams }: PageProps<"/">) {
-  await requireAuth();
+  const user = await requireAuth();
   const params = await searchParams;
   const today = todayIST();
   const month = typeof params.month === "string" && isValidMonth(params.month) ? params.month : today.slice(0, 7);
 
   const [categories, trend, recent, biggest, budgets, notion, amounts] = await Promise.all([
-    categoryTotals(month),
-    monthlyTotals(month),
-    listExpenses({ month, limit: 5 }),
-    biggestExpense(month),
-    listBudgets(),
-    requestOrigin().then(notionStatus),
+    categoryTotals(user.id, month),
+    monthlyTotals(user.id, month),
+    listExpenses(user.id, { month, limit: 5 }),
+    biggestExpense(user.id, month),
+    listBudgets(user.id),
+    notionScope(user).then(notionStatus),
     getAmountStyle(),
   ]);
   const notice = typeof params.notion === "string" ? params.notion : undefined;
@@ -54,6 +55,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/">) {
 
   return (
     <>
+      {params.welcome === "1" && <ToastOnLoad text="Welcome to paisa. Your account is ready." param="welcome" />}
       <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-8">
         <Header />
 

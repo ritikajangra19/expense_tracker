@@ -5,15 +5,21 @@ import { query } from "./db";
 import { escapeLike, type Filters } from "./filters";
 import type { ExpenseInput } from "./validation";
 
+// Every function takes the signed-in person's id first and only ever touches their rows.
+
 export type Expense = ExpenseInput & { id: number };
 
 const COLUMNS = `id, amount_paise AS "amountPaise", description, category, spent_on::text AS "spentOn"`;
 
-export async function listExpenses(filter: Filters & { limit?: number } = {}) {
-  const where: string[] = [];
-  const params: unknown[] = [];
+function monthRange(month: string) {
+  return [`${month}-01`, `${addMonths(month, 1)}-01`];
+}
+
+export async function listExpenses(userId: number, filter: Filters & { limit?: number } = {}) {
+  const params: unknown[] = [userId];
+  const where = ["user_id = $1"];
   if (filter.month) {
-    params.push(`${filter.month}-01`, `${addMonths(filter.month, 1)}-01`);
+    params.push(...monthRange(filter.month));
     where.push(`spent_on >= $${params.length - 1}::date AND spent_on < $${params.length}::date`);
   }
   if (filter.category) {
@@ -30,82 +36,82 @@ export async function listExpenses(filter: Filters & { limit?: number } = {}) {
     limit = `LIMIT $${params.length}`;
   }
   return query<Expense>(
-    `SELECT ${COLUMNS} FROM expenses
-     ${where.length ? `WHERE ${where.join(" AND ")}` : ""}
+    `SELECT ${COLUMNS} FROM expenses WHERE ${where.join(" AND ")}
      ORDER BY spent_on DESC, id DESC ${limit}`,
     params,
   );
 }
 
-export async function createExpense(e: ExpenseInput) {
+export async function createExpense(userId: number, e: ExpenseInput) {
   await query(
-    `INSERT INTO expenses (amount_paise, description, category, spent_on) VALUES ($1, $2, $3, $4)`,
-    [e.amountPaise, e.description, e.category, e.spentOn],
+    `INSERT INTO expenses (user_id, amount_paise, description, category, spent_on) VALUES ($1, $2, $3, $4, $5)`,
+    [userId, e.amountPaise, e.description, e.category, e.spentOn],
   );
 }
 
-/** Returns false when no expense has this id. */
-export async function updateExpense(id: number, e: ExpenseInput) {
+/** Returns false when this person has no expense with this id. */
+export async function updateExpense(userId: number, id: number, e: ExpenseInput) {
   const rows = await query(
     `UPDATE expenses SET amount_paise = $1, description = $2, category = $3, spent_on = $4
-     WHERE id = $5 RETURNING id`,
-    [e.amountPaise, e.description, e.category, e.spentOn, id],
+     WHERE id = $5 AND user_id = $6 RETURNING id`,
+    [e.amountPaise, e.description, e.category, e.spentOn, id, userId],
   );
   return rows.length > 0;
 }
 
-export async function deleteExpense(id: number) {
-  await query(`DELETE FROM expenses WHERE id = $1`, [id]);
+export async function deleteExpense(userId: number, id: number) {
+  await query(`DELETE FROM expenses WHERE id = $1 AND user_id = $2`, [id, userId]);
 }
 
-export async function categoryTotals(month: string) {
+export async function categoryTotals(userId: number, month: string) {
   const rows = await query<{ category: Category; total: string; count: string }>(
     `SELECT category, SUM(amount_paise) AS total, COUNT(*) AS count FROM expenses
-     WHERE spent_on >= $1::date AND spent_on < $2::date
+     WHERE user_id = $1 AND spent_on >= $2::date AND spent_on < $3::date
      GROUP BY category ORDER BY total DESC`,
-    [`${month}-01`, `${addMonths(month, 1)}-01`],
+    [userId, ...monthRange(month)],
   );
   return rows.map((r) => ({ category: r.category, totalPaise: Number(r.total), count: Number(r.count) }));
 }
 
 /** Totals for the `count` months ending with `month`; empty months are zero. */
-export async function monthlyTotals(month: string, count = 6) {
+export async function monthlyTotals(userId: number, month: string, count = 6) {
   const months = Array.from({ length: count }, (_, i) => addMonths(month, i - count + 1));
   const rows = await query<{ month: string; total: string }>(
     `SELECT to_char(spent_on, 'YYYY-MM') AS month, SUM(amount_paise) AS total FROM expenses
-     WHERE spent_on >= $1::date AND spent_on < $2::date GROUP BY 1`,
-    [`${months[0]}-01`, `${addMonths(month, 1)}-01`],
+     WHERE user_id = $1 AND spent_on >= $2::date AND spent_on < $3::date GROUP BY 1`,
+    [userId, `${months[0]}-01`, `${addMonths(month, 1)}-01`],
   );
   const totals = new Map(rows.map((r) => [r.month, Number(r.total)]));
   return months.map((m) => ({ month: m, totalPaise: totals.get(m) ?? 0 }));
 }
 
-export async function biggestExpense(month: string): Promise<Expense | undefined> {
+export async function biggestExpense(userId: number, month: string): Promise<Expense | undefined> {
   const rows = await query<Expense>(
-    `SELECT ${COLUMNS} FROM expenses WHERE spent_on >= $1::date AND spent_on < $2::date
+    `SELECT ${COLUMNS} FROM expenses WHERE user_id = $1 AND spent_on >= $2::date AND spent_on < $3::date
      ORDER BY amount_paise DESC, id DESC LIMIT 1`,
-    [`${month}-01`, `${addMonths(month, 1)}-01`],
+    [userId, ...monthRange(month)],
   );
   return rows[0];
 }
 
-export async function listBudgets() {
+export async function listBudgets(userId: number) {
   const rows = await query<{ category: Category; amountPaise: number }>(
-    `SELECT category, amount_paise AS "amountPaise" FROM budgets`,
+    `SELECT category, amount_paise AS "amountPaise" FROM budgets WHERE user_id = $1`,
+    [userId],
   );
   return new Map(rows.map((r) => [r.category, r.amountPaise]));
 }
 
 /** Sets a limit for each category given; a null amount removes that category's limit. */
-export async function saveBudgets(entries: { category: Category; amountPaise: number | null }[]) {
+export async function saveBudgets(userId: number, entries: { category: Category; amountPaise: number | null }[]) {
   for (const { category, amountPaise } of entries) {
     if (amountPaise === null) {
-      await query(`DELETE FROM budgets WHERE category = $1`, [category]);
+      await query(`DELETE FROM budgets WHERE user_id = $1 AND category = $2`, [userId, category]);
     } else {
       await query(
-        `INSERT INTO budgets (category, amount_paise) VALUES ($1, $2)
-         ON CONFLICT (category) DO UPDATE SET amount_paise = EXCLUDED.amount_paise`,
-        [category, amountPaise],
+        `INSERT INTO budgets (user_id, category, amount_paise) VALUES ($1, $2, $3)
+         ON CONFLICT (user_id, category) DO UPDATE SET amount_paise = EXCLUDED.amount_paise`,
+        [userId, category, amountPaise],
       );
     }
   }

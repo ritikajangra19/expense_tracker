@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { addMonths, todayIST } from "@/lib/dates";
-import { isNotionConnected, notionSettings } from "@/lib/notion";
+import { isNotionConnected, notionSettings, usersWithNotion } from "@/lib/notion";
 import { saveMonthReport } from "@/lib/notion-reports";
 
 // Vercel calls this on the 1st of each month (see vercel.json) and saves last month's
@@ -20,17 +20,20 @@ export async function GET(request: Request) {
   if (!host) return NextResponse.json({ skipped: "The production address is unknown." });
   const origin = `https://${host.replace(/\/$/, "")}`;
 
-  if (!(await isNotionConnected(origin))) return NextResponse.json({ skipped: "Notion is not connected." });
-  if ((await notionSettings.get<boolean>(origin, "auto")) === false) {
-    return NextResponse.json({ skipped: "Automatic reports are turned off." });
-  }
-
   const month = addMonths(todayIST().slice(0, 7), -1);
-  try {
-    const saved = await saveMonthReport(origin, month);
-    return NextResponse.json({ month, updated: saved.updated });
-  } catch (error) {
-    console.error("Automatic monthly report failed", error);
-    return NextResponse.json({ month, error: "Saving the report failed." }, { status: 500 });
+  // Each person with Notion connected and the automatic save on gets their own report.
+  let saved = 0;
+  let failed = 0;
+  for (const userId of await usersWithNotion(origin)) {
+    const scope = { origin, userId };
+    if (!(await isNotionConnected(scope)) || (await notionSettings.get<boolean>(scope, "auto")) === false) continue;
+    try {
+      await saveMonthReport(scope, month);
+      saved++;
+    } catch (error) {
+      console.error(`Automatic monthly report failed for user ${userId}`, error);
+      failed++;
+    }
   }
+  return NextResponse.json({ month, saved, failed }, { status: failed ? 500 : 200 });
 }

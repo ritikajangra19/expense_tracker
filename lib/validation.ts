@@ -94,6 +94,39 @@ export function notionLinkProblem(input: string, isLink: boolean): string | null
   return null;
 }
 
+// --- Accounts
+
+export const PASSWORD_MIN = 8;
+export const PASSWORD_MAX = 128;
+export type AccountField = "email" | "password";
+
+export function emailProblem(input: string): string | null {
+  const text = input.trim();
+  if (!text) return "Please enter your email.";
+  if (text.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) {
+    return "That doesn't look like an email address, like name@example.com.";
+  }
+  return null;
+}
+
+/** For choosing a password when creating an account. */
+export function newPasswordProblem(input: string): string | null {
+  if (!input) return "Please choose a password.";
+  if (input.length < PASSWORD_MIN) return `Use at least ${PASSWORD_MIN} characters.`;
+  if (input.length > PASSWORD_MAX) return `Keep it under ${PASSWORD_MAX} characters.`;
+  return null;
+}
+
+/** Checks the sign-up or login form. `isNew` is true when creating an account. */
+export function checkAccountForm(email: string, password: string, isNew: boolean): FieldErrors<AccountField> {
+  const errors: FieldErrors<AccountField> = {};
+  const emailIssue = emailProblem(email);
+  const passwordIssue = isNew ? newPasswordProblem(password) : password ? null : "Please enter your password.";
+  if (emailIssue) errors.email = emailIssue;
+  if (passwordIssue) errors.password = passwordIssue;
+  return errors;
+}
+
 export function parseId(value: unknown): number | null {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 && id <= 2_147_483_647 ? id : null;

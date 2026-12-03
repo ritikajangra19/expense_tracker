@@ -4,12 +4,12 @@ import { biggestExpense, categoryTotals, listBudgets, monthlyTotals } from "./ex
 import type { ReportInput } from "./report";
 
 /** Everything a monthly report needs, read from the database. */
-export async function loadMonthReport(month: string): Promise<ReportInput> {
+export async function loadMonthReport(userId: number, month: string): Promise<ReportInput> {
   const [categories, trend, biggest, budgets] = await Promise.all([
-    categoryTotals(month),
-    monthlyTotals(month, 2),
-    biggestExpense(month),
-    listBudgets(),
+    categoryTotals(userId, month),
+    monthlyTotals(userId, month, 2),
+    biggestExpense(userId, month),
+    listBudgets(userId),
   ]);
   const spentBy = new Map(categories.map((c) => [c.category, c.totalPaise]));
   return {

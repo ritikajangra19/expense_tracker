@@ -124,9 +124,22 @@ body {
   background: var(--background);
   padding: 0.6rem 0.85rem;
   color: var(--foreground);
-  outline-offset: 2px;
+  transition: border-color 0.15s ease;
+  /* Hover: the edge darkens a little. Focus: a thin accent edge drawn on top of the
+     border (offset -1px), so it never spills over the hint or message below. */
+  &:hover:not(:disabled) {
+    border-color: color-mix(in oklab, var(--foreground) 35%, var(--border));
+  }
   &:focus-visible {
-    outline: 2px solid var(--link);
+    border-color: var(--link);
+    outline: 1.5px solid var(--link);
+    outline-offset: -1px;
+  }
+  /* Keep the browser's saved-details fill from painting the box blue. */
+  &:autofill {
+    box-shadow: inset 0 0 0 100px var(--background);
+    -webkit-text-fill-color: var(--foreground);
+    caret-color: var(--foreground);
   }
   /* Inputs use aria-invalid; picker buttons (DatePicker, Select) use data-invalid. */
   &:is([aria-invalid="true"], [data-invalid]) {
@@ -147,6 +160,13 @@ body {
   line-height: 1.35;
   color: var(--danger);
   animation: field-error-in 0.18s ease-out;
+}
+/* A quiet tip under a field (same spacing as .field-error, which replaces it when there's a problem). */
+.field-hint {
+  margin-top: 0.4rem;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  color: var(--muted);
 }
 @keyframes field-error-in {
   from {

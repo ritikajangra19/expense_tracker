@@ -46,21 +46,31 @@ function decrypt<T>(text: string): T | undefined {
   }
 }
 
-async function read<T>(origin: string, name: Name) {
-  const rows = await query<{ value: string }>("SELECT value FROM notion_auth WHERE key = $1", [`${origin}|${name}`]);
+/**
+ * Whose Notion this is: the site address (Notion registers the app once per address) and the
+ * signed-in person. The app's registration ("client") is shared by everyone on a site; tokens
+ * and settings belong to one person.
+ */
+export type NotionScope = { origin: string; userId: number };
+
+const storageKey = ({ origin, userId }: NotionScope, name: Name) =>
+  name === "client" ? `${origin}|client` : `${origin}|u${userId}|${name}`;
+
+async function read<T>(scope: NotionScope, name: Name) {
+  const rows = await query<{ value: string }>("SELECT value FROM notion_auth WHERE key = $1", [storageKey(scope, name)]);
   return rows[0] ? decrypt<T>(rows[0].value) : undefined;
 }
 
-async function write(origin: string, name: Name, value: unknown) {
+async function write(scope: NotionScope, name: Name, value: unknown) {
   await query(
     `INSERT INTO notion_auth (key, value) VALUES ($1, $2)
      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`,
-    [`${origin}|${name}`, encrypt(value)],
+    [storageKey(scope, name), encrypt(value)],
   );
 }
 
-async function remove(origin: string, names: Name[]) {
-  await query("DELETE FROM notion_auth WHERE key = ANY($1)", [names.map((n) => `${origin}|${n}`)]);
+async function remove(scope: NotionScope, names: Name[]) {
+  await query("DELETE FROM notion_auth WHERE key = ANY($1)", [names.map((n) => storageKey(scope, n))]);
 }
 
 // --- OAuth client for the MCP SDK.
@@ -68,10 +78,10 @@ async function remove(origin: string, names: Name[]) {
 class NotionAuth implements OAuthClientProvider {
   authorizationUrl?: URL;
 
-  constructor(private origin: string) {}
+  constructor(private origin: NotionScope) {}
 
   get redirectUrl() {
-    return `${this.origin}/notion/callback`;
+    return `${this.origin.origin}/notion/callback`;
   }
 
   get clientMetadata(): OAuthClientMetadata {
@@ -129,12 +139,12 @@ class NotionAuth implements OAuthClientProvider {
   }
 }
 
-export async function isNotionConnected(origin: string) {
+export async function isNotionConnected(origin: NotionScope) {
   return (await read<OAuthTokens>(origin, "tokens")) !== undefined;
 }
 
 /** What the dashboard's Notion card needs to know. */
-export async function notionStatus(origin: string) {
+export async function notionStatus(origin: NotionScope) {
   const [tokens, reports, auto, importLink] = await Promise.all([
     read<OAuthTokens>(origin, "tokens"),
     read<{ url: string }>(origin, "reports"),
@@ -145,13 +155,13 @@ export async function notionStatus(origin: string) {
 }
 
 /** Returns the Notion sign-in page to send the browser to, or null if already connected. */
-export async function startNotionSignIn(origin: string) {
+export async function startNotionSignIn(origin: NotionScope) {
   const provider = new NotionAuth(origin);
   const result = await auth(provider, { serverUrl: NOTION_MCP_URL });
   return result === "REDIRECT" ? (provider.authorizationUrl ?? null) : null;
 }
 
-export async function finishNotionSignIn(origin: string, code: string, state: string) {
+export async function finishNotionSignIn(origin: NotionScope, code: string, state: string) {
   const expected = await read<string>(origin, "state");
   await remove(origin, ["state"]);
   if (!expected || expected !== state) throw new Error("The sign-in did not match. Try connecting again.");
@@ -160,16 +170,24 @@ export async function finishNotionSignIn(origin: string, code: string, state: st
   await remove(origin, ["verifier"]);
 }
 
-export async function disconnectNotion(origin: string) {
+export async function disconnectNotion(origin: NotionScope) {
   await remove(origin, ["tokens", "verifier", "state"]);
 }
 
-/** Small per-site settings stored next to the sign-in data. */
+/** Small per-person settings stored next to the sign-in data. */
 export const notionSettings = {
-  get: <T>(origin: string, name: Name) => read<T>(origin, name),
-  set: (origin: string, name: Name, value: unknown) => write(origin, name, value),
-  remove: (origin: string, names: Name[]) => remove(origin, names),
+  get: <T>(origin: NotionScope, name: Name) => read<T>(origin, name),
+  set: (origin: NotionScope, name: Name, value: unknown) => write(origin, name, value),
+  remove: (origin: NotionScope, names: Name[]) => remove(origin, names),
 };
+
+/** Which people on this site have Notion connected (used by the monthly job). */
+export async function usersWithNotion(origin: string) {
+  const rows = await query<{ key: string }>(`SELECT key FROM notion_auth WHERE key LIKE $1`, [
+    `${origin.replace(/[\\%_]/g, "\\$&")}|u%|tokens`,
+  ]);
+  return rows.map((r) => Number(r.key.split("|")[1].slice(1))).filter((id) => Number.isInteger(id) && id > 0);
+}
 
 /** A friendly problem message for people; the details go to the server log. */
 export class NotionProblem extends Error {
@@ -188,7 +206,7 @@ export type NotionCall = <T = unknown>(tool: string, args: Record<string, unknow
  * Tool replies are parsed from JSON; a refused call throws `ToolError`.
  * One connection per action keeps token refreshes from overlapping.
  */
-export async function withNotion<T>(origin: string, work: (call: NotionCall) => Promise<T>): Promise<T> {
+export async function withNotion<T>(origin: NotionScope, work: (call: NotionCall) => Promise<T>): Promise<T> {
   const client = new Client({ name: "paisa-expense-tracker", version: "1.0.0" });
   const transport = new StreamableHTTPClientTransport(NOTION_MCP_URL, { authProvider: new NotionAuth(origin) });
   const call: NotionCall = async (tool, args) => {

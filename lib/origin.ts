@@ -9,3 +9,8 @@ export async function requestOrigin() {
   const proto = local ? "http" : "https";
   return `${proto}://${host}`;
 }
+
+/** Whose Notion to use: this site address plus the signed-in person. */
+export async function notionScope(user: { id: number }) {
+  return { origin: await requestOrigin(), userId: user.id };
+}

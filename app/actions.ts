@@ -12,34 +12,63 @@ import { disconnectNotion, NotionProblem, notionSettings, startNotionSignIn } fr
 import { importFromNotion as importRows } from "@/lib/notion-import";
 import { parseNotionLink } from "@/lib/notion-import-map";
 import { saveMonthReport } from "@/lib/notion-reports";
-import { requestOrigin } from "@/lib/origin";
+import { notionScope } from "@/lib/origin";
 import { AMOUNT_COOKIE } from "@/lib/prefs";
-import { checkPassword, createSessionToken, isConfigured, SESSION_COOKIE, SESSION_SECONDS } from "@/lib/session";
-import { budgetProblem, parseId, validateExpense, type FieldErrors } from "@/lib/validation";
+import { createSessionToken, isConfigured, SESSION_COOKIE, SESSION_SECONDS } from "@/lib/session";
+import { createUser, findUserByLogin } from "@/lib/users";
+import { budgetProblem, checkAccountForm, parseId, validateExpense, type FieldErrors } from "@/lib/validation";
 
 /** `fieldErrors` holds a message per form field, shown under that field. */
 export type ActionResult = { error?: string; fieldErrors?: FieldErrors };
 
-export async function login(_previous: ActionResult, form: FormData): Promise<ActionResult> {
-  if (!isConfigured()) {
-    console.error("Login is off: set APP_PASSWORD (8+ characters) and SESSION_SECRET (32+ characters).");
-    return { error: "Login isn't available right now. Please try again later." };
-  }
-  const password = String(form.get("password") ?? "");
-  if (!password) return { fieldErrors: { password: "Please enter your password." } };
-  if (!checkPassword(password)) {
-    // Slows down repeated guessing.
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    return { error: "Wrong password." };
-  }
-  (await cookies()).set(SESSION_COOKIE, createSessionToken(), {
+// --- Accounts
+
+const NOT_AVAILABLE = "Signing in isn't available right now. Please try again later.";
+
+async function startSession(userId: number) {
+  (await cookies()).set(SESSION_COOKIE, createSessionToken(userId), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
     maxAge: SESSION_SECONDS,
   });
+}
+
+function accountFields(form: FormData) {
+  return { email: String(form.get("email") ?? ""), password: String(form.get("password") ?? "") };
+}
+
+export async function login(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  if (!isConfigured()) {
+    console.error("Login is off: set SESSION_SECRET (32+ characters).");
+    return { error: NOT_AVAILABLE };
+  }
+  const { email, password } = accountFields(form);
+  const fieldErrors = checkAccountForm(email, password, false);
+  if (Object.keys(fieldErrors).length) return { fieldErrors };
+  const user = await findUserByLogin(email, password);
+  if (!user) {
+    // Slows down repeated guessing. The message doesn't say which part was wrong.
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    return { error: "That email and password don't match. Please try again." };
+  }
+  await startSession(user.id);
   redirect("/");
+}
+
+export async function signup(_previous: ActionResult, form: FormData): Promise<ActionResult> {
+  if (!isConfigured()) {
+    console.error("Sign-up is off: set SESSION_SECRET (32+ characters).");
+    return { error: NOT_AVAILABLE };
+  }
+  const { email, password } = accountFields(form);
+  const fieldErrors = checkAccountForm(email, password, true);
+  if (Object.keys(fieldErrors).length) return { fieldErrors };
+  const user = await createUser(email, password);
+  if (!user) return { fieldErrors: { email: "There's already an account with this email. Please log in instead." } };
+  await startSession(user.id);
+  redirect("/?welcome=1");
 }
 
 export async function logout() {
@@ -48,16 +77,16 @@ export async function logout() {
 }
 
 export async function saveExpense(form: FormData): Promise<ActionResult> {
-  await requireAuth();
+  const user = await requireAuth();
   const result = validateExpense(form);
   if (!result.ok) return { error: result.error, fieldErrors: result.fieldErrors };
 
   const rawId = form.get("id");
   if (rawId === null) {
-    await createExpense(result.value);
+    await createExpense(user.id, result.value);
   } else {
     const id = parseId(rawId);
-    if (id === null || !(await updateExpense(id, result.value))) {
+    if (id === null || !(await updateExpense(user.id, id, result.value))) {
       return { error: "This expense no longer exists." };
     }
   }
@@ -66,7 +95,7 @@ export async function saveExpense(form: FormData): Promise<ActionResult> {
 }
 
 export async function saveBudgetLimits(form: FormData): Promise<ActionResult> {
-  await requireAuth();
+  const user = await requireAuth();
   const entries: { category: Category; amountPaise: number | null }[] = [];
   const fieldErrors: FieldErrors = {};
   for (const category of CATEGORIES) {
@@ -76,25 +105,25 @@ export async function saveBudgetLimits(form: FormData): Promise<ActionResult> {
     else entries.push({ category, amountPaise: text === "" ? null : parseRupees(text) });
   }
   if (Object.keys(fieldErrors).length) return { error: "Please fix the highlighted budgets.", fieldErrors };
-  await saveBudgets(entries);
+  await saveBudgets(user.id, entries);
   revalidatePath("/", "layout");
   return {};
 }
 
 export async function removeExpense(form: FormData) {
-  await requireAuth();
+  const user = await requireAuth();
   const id = parseId(form.get("id"));
-  if (id !== null) await deleteExpense(id);
+  if (id !== null) await deleteExpense(user.id, id);
   revalidatePath("/", "layout");
 }
 
 // --- Notion (through Notion's hosted MCP server)
 
 export async function connectNotion() {
-  await requireAuth();
+  const user = await requireAuth();
   let url: URL | null;
   try {
-    url = await startNotionSignIn(await requestOrigin());
+    url = await startNotionSignIn(await notionScope(user));
   } catch (error) {
     console.error("Starting Notion sign-in failed", error);
     redirect("/?notion=failed");
@@ -103,8 +132,8 @@ export async function connectNotion() {
 }
 
 export async function disconnectNotionAction() {
-  await requireAuth();
-  await disconnectNotion(await requestOrigin());
+  const user = await requireAuth();
+  await disconnectNotion(await notionScope(user));
   revalidatePath("/", "layout");
 }
 
@@ -122,10 +151,10 @@ function notionError(error: unknown) {
 
 /** Saves the month as a row in the Notion reports table, updating it if it's already there. */
 export async function saveMonthToNotion(month: string): Promise<NotionSaveResult> {
-  await requireAuth();
+  const user = await requireAuth();
   if (!isValidMonth(month)) return { error: "Choose a valid month." };
   try {
-    const saved = await saveMonthReport(await requestOrigin(), month);
+    const saved = await saveMonthReport(await notionScope(user), month);
     return { saved: true, updated: saved.updated, url: saved.pageUrl, tableUrl: saved.tableUrl };
   } catch (error) {
     return { error: notionError(error) };
@@ -136,11 +165,11 @@ export type NotionImportResult = { error?: string; added?: number; alreadyIn?: n
 
 /** Adds new rows from a Notion table as expenses. */
 export async function importFromNotion(form: FormData): Promise<NotionImportResult> {
-  await requireAuth();
+  const user = await requireAuth();
   const link = parseNotionLink(String(form.get("link") ?? ""));
   if (!link) return { error: "Paste the link of a Notion table (Share, then Copy link)." };
   try {
-    const result = await importRows(await requestOrigin(), link);
+    const result = await importRows(await notionScope(user), link);
     if (result.added) revalidatePath("/", "layout");
     return result;
   } catch (error) {
@@ -150,8 +179,8 @@ export async function importFromNotion(form: FormData): Promise<NotionImportResu
 
 /** Turns the automatic report on the 1st of each month on or off. */
 export async function setAutoMonthly(on: boolean) {
-  await requireAuth();
-  await notionSettings.set(await requestOrigin(), "auto", Boolean(on));
+  const user = await requireAuth();
+  await notionSettings.set(await notionScope(user), "auto", Boolean(on));
   revalidatePath("/", "layout");
 }
 
